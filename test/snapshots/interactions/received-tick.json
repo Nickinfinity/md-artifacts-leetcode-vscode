@@ -1,0 +1,17 @@
+{
+	"before": {
+		"timer": "<span id=\"challengeTimer\" class=\"nav-timer\">02:59</span>",
+		"noLimit": "<span id=\"challengeNoLimit\" class=\"nav-nolimit\">no limit</span>",
+		"noLimitVisible": true
+	},
+	"bounded": {
+		"timer": "<span id=\"challengeTimer\" class=\"nav-timer\">01:00</span>",
+		"noLimit": "<span id=\"challengeNoLimit\" class=\"nav-nolimit\" style=\"display: none;\">no limit</span>",
+		"noLimitVisible": false
+	},
+	"unlimited": {
+		"timer": "<span id=\"challengeTimer\" class=\"nav-timer\">60:00</span>",
+		"noLimit": "<span id=\"challengeNoLimit\" class=\"nav-nolimit\" style=\"\">no limit</span>",
+		"noLimitVisible": true
+	}
+}

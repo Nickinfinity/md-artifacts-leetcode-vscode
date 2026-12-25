@@ -1,0 +1,4 @@
+{
+	"before": "<span id=\"folderPath\">No vault selected</span>",
+	"after": "<span id=\"folderPath\" class=\"has-path\">/vault/&lt;b&gt;notes&lt;/b&gt;</span>"
+}

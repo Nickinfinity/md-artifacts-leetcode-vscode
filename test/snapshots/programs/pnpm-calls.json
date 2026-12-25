@@ -1,0 +1,16 @@
+[
+  {
+    "program": "pnpm",
+    "args": [
+      "add",
+      "--dir",
+      "/lib",
+      "--reporter=append-only",
+      "--config.strict-dep-builds=false",
+      "react@^19.0.0",
+      "@types/node"
+    ],
+    "folder": "/lib",
+    "added": {}
+  }
+]

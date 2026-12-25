@@ -1,0 +1,89 @@
+{
+	"contributes": {
+		"commands": [
+			{
+				"command": "md-leetcode.settings",
+				"category": "MD Artifacts",
+				"title": "Settings"
+			},
+			{
+				"command": "md-leetcode.create",
+				"category": "MD Artifacts",
+				"title": "Create LeetCode Exercise"
+			},
+			{
+				"command": "md-leetcode.open",
+				"category": "MD Artifacts",
+				"title": "Open LeetCode Exercise",
+				"icon": "$(beaker)"
+			},
+			{
+				"command": "md-leetcode.endChallenge",
+				"category": "MD Artifacts",
+				"title": "End LeetCode Challenge"
+			}
+		],
+		"submenus": [
+			{
+				"id": "md-leetcode.contextMenu",
+				"label": "MD Artifacts"
+			}
+		],
+		"viewsContainers": {
+			"activitybar": [
+				{
+					"id": "md-leetcode",
+					"title": "MD Artifacts: LeetCode",
+					"icon": "resources/leetcode.svg"
+				}
+			]
+		},
+		"views": {
+			"md-leetcode": [
+				{
+					"id": "md-leetcode.view",
+					"name": "LeetCode",
+					"type": "webview"
+				}
+			]
+		},
+		"menus": {
+			"editor/context": [
+				{
+					"submenu": "md-leetcode.contextMenu",
+					"group": "mda@1"
+				}
+			],
+			"md-leetcode.contextMenu": [
+				{
+					"command": "md-leetcode.settings",
+					"group": "mda@1"
+				},
+				{
+					"command": "md-leetcode.create",
+					"group": "mda@2"
+				}
+			],
+			"commandPalette": [
+				{
+					"command": "md-leetcode.open",
+					"when": "md-leetcode.vaultConfigured"
+				}
+			],
+			"view/title": [
+				{
+					"command": "md-leetcode.open",
+					"when": "view == md-leetcode.view && md-leetcode.vaultConfigured",
+					"group": "navigation"
+				}
+			]
+		}
+	},
+	"activationEvents": [
+		"onStartupFinished"
+	],
+	"main": "./dist/src/extension.js",
+	"engines": {
+		"vscode": "^1.117.0"
+	}
+}

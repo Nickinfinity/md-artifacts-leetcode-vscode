@@ -1,0 +1,59 @@
+===== file sol.js =====
+function twoSum(nums, target) {
+	return [0, 1];
+}
+
+===== file runner.js =====
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+const __src = fs.readFileSync(path.join(__dirname, 'sol.js'), 'utf8');
+const __sandbox = { module: { exports: {} }, exports: {}, console, require, process };
+__sandbox.global = __sandbox;
+vm.createContext(__sandbox);
+vm.runInContext(__src, __sandbox, { filename: 'sol.js' });
+
+const __fn = __sandbox["twoSum"]
+  || __sandbox.module.exports["twoSum"]
+  || (typeof __sandbox.module.exports === 'function' ? __sandbox.module.exports : undefined);
+
+const __cases = [
+  [[2, 7], 9],
+  [[3, 2, 4], 6],
+];
+
+function __canon(v) {
+  if (v === null || v === undefined) { return 'null'; }
+  if (Array.isArray(v)) { return '[' + v.map(__canon).join(',') + ']'; }
+  if (typeof v === 'object') {
+    const keys = Object.keys(v).sort();
+    return '{' + keys.map(function (k) { return JSON.stringify(k) + ':' + __canon(v[k]); }).join(',') + '}';
+  }
+  return JSON.stringify(v);
+}
+
+function __emit(obj) {
+  console.log("__LEET__" + JSON.stringify(obj));
+}
+
+if (typeof __fn !== 'function') {
+  for (let __i = 0; __i < __cases.length; __i++) { __emit({ index: __i, error: "twoSum is not defined", ms: 0 }); }
+} else {
+  for (let __i = 0; __i < __cases.length; __i++) {
+    const __t0 = Date.now();
+    try {
+      const __r = __fn.apply(null, __cases[__i]);
+      __emit({ index: __i, actual: __canon(__r), ms: Date.now() - __t0 });
+    } catch (__e) {
+      const __msg = __e && __e.message ? __e.message : String(__e);
+      __emit({ index: __i, error: __msg, ms: Date.now() - __t0 });
+    }
+  }
+}
+
+===== commands =====
+compile: (none)
+run: node runner.js
+env: (none)
+pathPrepend: (none)

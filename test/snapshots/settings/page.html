@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-NONCE'; style-src csp-source;">
+  <link rel="stylesheet" href="webview:/src/ui/styles.css">
+  <title>MD Artifacts: AI LeetCode Trainer - CONFIG</title>
+</head>
+<body class="settings-body">
+  <div id="webviewContent">
+    <div class="logo-row">
+      <span class="logo-icon">🧠</span>
+      <h1>MD Artifacts: AI LeetCode Trainer</h1>
+    </div>
+    <p class="tagline">Run and practice LeetCode problems straight from your Obsidian vault</p>
+
+    <hr>
+
+    <div class="intro">
+      <p>This extension turns <code>type: leetcode</code> notes in your <strong>Obsidian vault</strong> into runnable coding challenges with auto-generated boilerplate, a per-language test harness, and a child-process test runner.</p>
+      <p>Point the extension to your vault's root folder — the directory that contains your <code>.obsidian/</code> folder. By default a <code>LeetCode/</code> subfolder is created automatically and exercises live there; check the box below to keep exercises in the vault root instead. Your selection is saved per installation (not synced across devices).</p>
+    </div>
+
+    <div class="vault-dir-section">
+      <p class="section-label">Vault Location</p>
+
+      <div class="vault-card">
+        <span class="vault-icon">📁</span>
+        <span id="folderPath">No vault selected</span>
+      </div>
+
+      <button id="selectFolderButton">
+        <span>Select Vault Folder</span>
+      </button>
+
+      <label class="vault-root-toggle">
+        <input type="checkbox" id="useVaultRootCheckbox">
+        <span>Use vault root directly (don't create a LeetCode subfolder)</span>
+      </label>
+    </div>
+
+  </div>
+
+  <script nonce="NONCE">
+    const vscode = acquireVsCodeApi();
+
+    document.getElementById('selectFolderButton').addEventListener('click', () => {
+      vscode.postMessage({ command: 'selectFolder' });
+    });
+
+    document.getElementById('useVaultRootCheckbox').addEventListener('change', (event) => {
+      vscode.postMessage({ command: 'setUseVaultRoot', value: event.target.checked });
+    });
+
+    window.addEventListener('message', (event) => {
+      const message = event.data;
+      if (message.command === 'updatePath') {
+        const el = document.getElementById('folderPath');
+        el.textContent = message.path;
+        el.classList.add('has-path');
+      } else if (message.command === 'updateUseVaultRoot') {
+        document.getElementById('useVaultRootCheckbox').checked = message.value;
+      }
+    });
+  </script>
+</body>
+</html>

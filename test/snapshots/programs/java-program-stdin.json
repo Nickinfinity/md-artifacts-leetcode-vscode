@@ -1,0 +1,43 @@
+{
+  "withoutLibraries": {
+    "files": [
+      {
+        "name": "Main.java",
+        "content": "import java.util.*;\n\npublic int[] twoSum(int[] nums, int target) {\n\treturn new int[] {0, 1};\n}"
+      }
+    ],
+    "run": "java -cp . Main",
+    "channel": "stdin",
+    "build": "javac -d . /run/Main.java",
+    "inputs": [
+      {
+        "stdin": "[2,7]\n9\n"
+      },
+      {
+        "stdin": "[3,2,4]\n6\n"
+      }
+    ]
+  },
+  "withLibraries": {
+    "files": [
+      {
+        "name": "Main.java",
+        "content": "import java.util.*;\n\npublic int[] twoSum(int[] nums, int target) {\n\treturn new int[] {0, 1};\n}"
+      }
+    ],
+    "run": "java Main",
+    "channel": "stdin",
+    "build": "javac -d . /run/Main.java",
+    "env": {
+      "CLASSPATH": "/lib/jars/*:."
+    },
+    "inputs": [
+      {
+        "stdin": "[2,7]\n9\n"
+      },
+      {
+        "stdin": "[3,2,4]\n6\n"
+      }
+    ]
+  }
+}

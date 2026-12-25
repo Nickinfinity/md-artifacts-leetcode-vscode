@@ -1,0 +1,26 @@
+[
+	{
+		"label": "$(circle-large-outline) Algorithm only",
+		"description": "Easy · Unsolved",
+		"detail": "dp",
+		"fileName": "algorithm.md"
+	},
+	{
+		"label": "$(circle-large-outline) Both",
+		"description": "Easy · Unsolved",
+		"detail": "two-pointer · #array #hash-map",
+		"fileName": "both.md"
+	},
+	{
+		"label": "$(circle-large-outline) Neither",
+		"description": "Easy · Unsolved",
+		"detail": "",
+		"fileName": "neither.md"
+	},
+	{
+		"label": "$(circle-large-outline) Tags only",
+		"description": "Easy · Unsolved",
+		"detail": "#string",
+		"fileName": "tags.md"
+	}
+]

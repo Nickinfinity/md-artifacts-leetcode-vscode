@@ -1,0 +1,27 @@
+{
+	"atStart": [
+		".setup-block[data-language=\"python\"]",
+		".solution-block[data-language=\"python\"]",
+		".lib-block[data-language=\"python\"]"
+	],
+	"python": [
+		".setup-block[data-language=\"javascript\"]",
+		".solution-block[data-language=\"javascript\"]",
+		".lib-block[data-language=\"javascript\"]"
+	],
+	"javascript": [
+		".setup-block[data-language=\"python\"]",
+		".solution-block[data-language=\"python\"]",
+		".lib-block[data-language=\"python\"]"
+	],
+	"posted": [
+		{
+			"command": "selectLanguage",
+			"language": "python"
+		},
+		{
+			"command": "selectLanguage",
+			"language": "javascript"
+		}
+	]
+}

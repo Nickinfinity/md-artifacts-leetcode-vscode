@@ -1,0 +1,7 @@
+def twoSum(nums, target):
+	# solution here
+
+if __name__ == "__main__":
+	nums = input()
+	target = input()
+	print(twoSum(nums, target))

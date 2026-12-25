@@ -1,0 +1,56 @@
+[
+	{
+		"label": "$(circle-large-outline) unsolved easy",
+		"description": "Easy · Unsolved",
+		"detail": "",
+		"fileName": "unsolved-easy.md"
+	},
+	{
+		"label": "$(circle-large-outline) unsolved medium",
+		"description": "Medium · Unsolved",
+		"detail": "",
+		"fileName": "unsolved-medium.md"
+	},
+	{
+		"label": "$(circle-large-outline) unsolved hard",
+		"description": "Hard · Unsolved",
+		"detail": "",
+		"fileName": "unsolved-hard.md"
+	},
+	{
+		"label": "$(warning) attempted easy",
+		"description": "Easy · Attempted",
+		"detail": "",
+		"fileName": "attempted-easy.md"
+	},
+	{
+		"label": "$(warning) attempted medium",
+		"description": "Medium · Attempted",
+		"detail": "",
+		"fileName": "attempted-medium.md"
+	},
+	{
+		"label": "$(warning) attempted hard",
+		"description": "Hard · Attempted",
+		"detail": "",
+		"fileName": "attempted-hard.md"
+	},
+	{
+		"label": "$(check) solved easy",
+		"description": "Easy · Solved",
+		"detail": "",
+		"fileName": "solved-easy.md"
+	},
+	{
+		"label": "$(check) solved medium",
+		"description": "Medium · Solved",
+		"detail": "",
+		"fileName": "solved-medium.md"
+	},
+	{
+		"label": "$(check) solved hard",
+		"description": "Hard · Solved",
+		"detail": "",
+		"fileName": "solved-hard.md"
+	}
+]

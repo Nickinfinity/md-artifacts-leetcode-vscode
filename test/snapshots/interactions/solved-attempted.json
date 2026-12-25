@@ -1,0 +1,35 @@
+{
+	"solved": [
+		{
+			"command": "selectLanguage",
+			"language": "python"
+		},
+		{
+			"command": "solveIt",
+			"language": "python",
+			"options": [],
+			"timeLimitMinutes": 0
+		},
+		{
+			"command": "back"
+		}
+	],
+	"attempted": [
+		{
+			"command": "selectLanguage",
+			"language": "python"
+		},
+		{
+			"command": "solveIt",
+			"language": "python",
+			"options": [
+				"noCompletion",
+				"noAiAgents"
+			],
+			"timeLimitMinutes": 0
+		},
+		{
+			"command": "back"
+		}
+	]
+}

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src csp-source 'unsafe-inline'; script-src csp-source 'unsafe-inline';">
+<link rel="stylesheet" href="webview:/src/ui/styles.css">
+<link rel="stylesheet" href="webview:/src/ui/leetcode-preview.css">
+</head>
+<body class="popup-body leetcode-preview" data-phase="running">
+<div class="nav-header nav-header-right"><span id="challengeTimer" class="nav-timer">02:59</span><button id="closeBtn" class="nav-close" title="close">&#10005;</button></div>
+<h1 class="leet-title">Hello Stack</h1>
+<div class="badges"><span class="badge difficulty-medium">medium</span><span class="badge status-unsolved">unsolved</span></div>
+<div class="desc"><p>Wire <code>web</code> to <code>api</code>.</p></div>
+
+<div class="tests-count">web answers (http) &middot; 1 public</div>
+<div class="lib-block" data-language="python"><div class="slabel">pip libraries</div><div class="lib-chips"><span class="lib-chip">fastapi</span></div></div>
+<div class="lib-block" data-language="javascript"><div class="slabel">pnpm libraries</div><div class="lib-chips"><span class="lib-chip">react@18</span></div></div>
+
+
+<input type="hidden" id="langSelector" value="python">
+<div class="actions">
+<button id="runTestsBtn" class="btn btn-secondary">Run Tests</button>
+<button id="submitBtn" class="btn btn-secondary">Submit</button>
+</div>
+<div id="results" class="results-container"></div>
+<script>
+(function () {
+	const vscode = acquireVsCodeApi();
+	const sel = document.getElementById('langSelector');
+	const runTestsBtn = document.getElementById('runTestsBtn');
+	const solveBtn = document.getElementById('solveBtn');
+	const submitBtn = document.getElementById('submitBtn');
+	const backBtn = document.getElementById('backBtn');
+	const closeBtn = document.getElementById('closeBtn');
+	const timeLimitEl = document.getElementById('timeLimit');
+	const resultsEl = document.getElementById('results');
+
+	function currentLang() { return sel ? sel.value : ''; }
+
+	// Mirrors leetcode-challenge.helpers.ts#formatRemaining — the webview
+	// script runs in a separate sandbox from the extension host, so this pure
+	// formatter is duplicated rather than imported.
+	function formatRemainingLabel(ms) {
+		const totalSeconds = Math.ceil(ms / 1000);
+		const minutes = Math.floor(totalSeconds / 60);
+		const seconds = totalSeconds % 60;
+		return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+	}
+
+	function selectedOptions() {
+		const boxes = document.querySelectorAll('.practice-option:checked');
+		return Array.from(boxes).map((b) => b.value);
+	}
+
+	function timeLimitMinutes() {
+		const raw = timeLimitEl ? parseInt(timeLimitEl.value, 10) : 0;
+		return Number.isNaN(raw) || raw < 0 ? 0 : raw;
+	}
+
+	// Only the blocks for the active language stay visible.
+	function syncVisibleBlocks() {
+		const lang = currentLang();
+		const blocks = document.querySelectorAll('.setup-block, .solution-block, .lib-block');
+		blocks.forEach((el) => {
+			const match = !lang || el.dataset.language === lang;
+			el.style.display = match ? '' : 'none';
+		});
+	}
+
+	if (solveBtn) {
+		solveBtn.addEventListener('click', () => vscode.postMessage({
+			command: 'solveIt',
+			language: currentLang(),
+			options: selectedOptions(),
+			timeLimitMinutes: timeLimitMinutes(),
+		}));
+	}
+	if (runTestsBtn) {
+		runTestsBtn.addEventListener('click', () => vscode.postMessage({ command: 'runTests', language: currentLang() }));
+	}
+	if (submitBtn) {
+		submitBtn.addEventListener('click', () => vscode.postMessage({ command: 'submit', language: currentLang() }));
+	}
+	if (backBtn) {
+		backBtn.addEventListener('click', () => vscode.postMessage({ command: 'back' }));
+	}
+	if (closeBtn) {
+		closeBtn.addEventListener('click', () => vscode.postMessage({ command: 'close' }));
+	}
+	if (sel) {
+		sel.addEventListener('change', () => {
+			syncVisibleBlocks();
+			vscode.postMessage({ command: 'selectLanguage', language: currentLang() });
+		});
+	}
+
+	syncVisibleBlocks();
+
+	// P7: Solve It re-renders this pane into 'running'; land at the top since
+	// the solver was likely scrolled down reading the problem. Seeded via
+	// body[data-phase] at render time. VS Code restores the webview's previous
+	// scroll offset *asynchronously* after the html is reassigned, so a single
+	// synchronous scroll here is immediately overwritten — force it to the top
+	// again after that restore (next frame + on load), not just at parse time.
+	if (document.body.dataset.phase === 'running') {
+		var forceTop = function () {
+			window.scrollTo(0, 0);
+			if (document.scrollingElement) { document.scrollingElement.scrollTop = 0; }
+		};
+		forceTop();
+		requestAnimationFrame(function () { forceTop(); requestAnimationFrame(forceTop); });
+		window.addEventListener('load', forceTop);
+	}
+
+	window.addEventListener('message', (event) => {
+		const msg = event.data || {};
+		if (msg.command === 'testResults' && resultsEl) {
+			resultsEl.innerHTML = msg.html || '';
+		}
+		if (msg.command === 'challengeState' && runTestsBtn) {
+			runTestsBtn.disabled = !msg.active;
+		}
+		if (msg.command === 'viewState') {
+			document.body.dataset.phase = msg.phase || '';
+		}
+		if (msg.command === 'tick') {
+			const timerEl = document.getElementById('challengeTimer');
+			if (timerEl) { timerEl.textContent = formatRemainingLabel(msg.ms); }
+			const noLimitEl = document.getElementById('challengeNoLimit');
+			if (noLimitEl) { noLimitEl.style.display = msg.unlimited ? '' : 'none'; }
+		}
+	});
+})();
+</script>
+</body>
+</html>

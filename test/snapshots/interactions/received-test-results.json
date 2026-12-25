@@ -1,0 +1,5 @@
+{
+	"before": "<div id=\"results\" class=\"results-container\"></div>",
+	"filled": "<div id=\"results\" class=\"results-container\"><div class=\"results-summary all-pass\">2 / 2 passed</div></div>",
+	"cleared": "<div id=\"results\" class=\"results-container\"></div>"
+}

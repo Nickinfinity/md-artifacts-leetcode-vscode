@@ -1,0 +1,54 @@
+{
+  "withoutLibraries": {
+    "files": [
+      {
+        "name": "main.py",
+        "content": "def twoSum(nums, target):\n    return [0, 1]"
+      }
+    ],
+    "run": "python3 /run/main.py",
+    "channel": "argv",
+    "inputs": [
+      {
+        "argv": [
+          "[2,7]",
+          "9"
+        ]
+      },
+      {
+        "argv": [
+          "[3,2,4]",
+          "6"
+        ]
+      }
+    ]
+  },
+  "withLibraries": {
+    "files": [
+      {
+        "name": "main.py",
+        "content": "def twoSum(nums, target):\n    return [0, 1]"
+      }
+    ],
+    "run": "python3 /run/main.py",
+    "channel": "argv",
+    "env": {
+      "VIRTUAL_ENV": "/lib"
+    },
+    "pathPrepend": "/lib/bin",
+    "inputs": [
+      {
+        "argv": [
+          "[2,7]",
+          "9"
+        ]
+      },
+      {
+        "argv": [
+          "[3,2,4]",
+          "6"
+        ]
+      }
+    ]
+  }
+}

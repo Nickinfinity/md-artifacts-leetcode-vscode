@@ -1,0 +1,14 @@
+[
+  {
+    "program": "mvn",
+    "args": [
+      "-q",
+      "-f",
+      "/lib/pom.xml",
+      "dependency:copy-dependencies",
+      "-DoutputDirectory=/lib/jars"
+    ],
+    "folder": "/lib",
+    "added": {}
+  }
+]

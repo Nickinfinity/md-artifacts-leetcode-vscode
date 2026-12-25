@@ -1,0 +1,26 @@
+[
+  {
+    "program": "python3",
+    "args": [
+      "-m",
+      "venv",
+      "--clear",
+      "/lib"
+    ],
+    "folder": "/lib",
+    "added": {}
+  },
+  {
+    "program": "/lib/bin/python3",
+    "args": [
+      "-m",
+      "pip",
+      "install",
+      "--no-input",
+      "numpy>=2,<3",
+      "requests[socks]==2.32.3"
+    ],
+    "folder": "/lib",
+    "added": {}
+  }
+]

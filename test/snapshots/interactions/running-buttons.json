@@ -1,0 +1,20 @@
+{
+	"hidden": [
+		".setup-block[data-language=\"javascript\"]",
+		".solution-block[data-language=\"javascript\"]",
+		".lib-block[data-language=\"javascript\"]"
+	],
+	"posted": [
+		{
+			"command": "runTests",
+			"language": "python"
+		},
+		{
+			"command": "submit",
+			"language": "python"
+		},
+		{
+			"command": "close"
+		}
+	]
+}

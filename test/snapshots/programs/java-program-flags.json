@@ -1,0 +1,71 @@
+{
+  "withoutLibraries": {
+    "files": [
+      {
+        "name": "Main.java",
+        "content": "import java.util.*;\n\npublic int[] twoSum(int[] nums, int target) {\n\treturn new int[] {0, 1};\n}"
+      }
+    ],
+    "run": "java -cp . Main",
+    "channel": "flags",
+    "build": "javac -d . /run/Main.java",
+    "flags": [
+      "--list",
+      "--goal"
+    ],
+    "inputs": [
+      {
+        "argv": [
+          "--list",
+          "[2,7]",
+          "--goal",
+          "9"
+        ]
+      },
+      {
+        "argv": [
+          "--list",
+          "[3,2,4]",
+          "--goal",
+          "6"
+        ]
+      }
+    ]
+  },
+  "withLibraries": {
+    "files": [
+      {
+        "name": "Main.java",
+        "content": "import java.util.*;\n\npublic int[] twoSum(int[] nums, int target) {\n\treturn new int[] {0, 1};\n}"
+      }
+    ],
+    "run": "java Main",
+    "channel": "flags",
+    "build": "javac -d . /run/Main.java",
+    "flags": [
+      "--list",
+      "--goal"
+    ],
+    "env": {
+      "CLASSPATH": "/lib/jars/*:."
+    },
+    "inputs": [
+      {
+        "argv": [
+          "--list",
+          "[2,7]",
+          "--goal",
+          "9"
+        ]
+      },
+      {
+        "argv": [
+          "--list",
+          "[3,2,4]",
+          "--goal",
+          "6"
+        ]
+      }
+    ]
+  }
+}

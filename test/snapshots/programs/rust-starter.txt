@@ -1,0 +1,11 @@
+fn twoSum(nums: Vec<i32>, target: i32) -> Vec<i32> {
+	// solution here
+}
+
+fn main() {
+	let mut input = String::new();
+	std::io::stdin().read_line(&mut input).unwrap();
+	// read nums from stdin
+	// read target from stdin
+	print!("");
+}

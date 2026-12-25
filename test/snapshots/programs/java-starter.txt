@@ -1,0 +1,14 @@
+import java.util.*;
+
+class Main {
+	public static int[] twoSum(int[] nums, int target) {
+		// solution here
+	}
+
+	public static void main(String[] args) {
+		Scanner sc = new Scanner(System.in);
+		// read nums from sc
+		// read target from sc
+		System.out.print("");
+	}
+}

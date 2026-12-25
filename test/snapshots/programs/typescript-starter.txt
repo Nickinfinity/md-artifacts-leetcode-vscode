@@ -1,0 +1,13 @@
+const readline = require('readline');
+const rl = readline.createInterface({ input: process.stdin });
+
+function twoSum(nums: number[], target: number): number[] {
+	// solution here
+}
+
+const lines: string[] = [];
+rl.on('line', (l: string) => lines.push(l));
+rl.on('close', () => {
+	const result = twoSum(nums, target);
+	process.stdout.write(String(result));
+});

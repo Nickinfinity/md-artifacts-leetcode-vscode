@@ -1,0 +1,43 @@
+{
+  "withoutLibraries": {
+    "files": [
+      {
+        "name": "main.rs",
+        "content": "fn twoSum(nums: Vec<i32>, target: i32) -> Vec<i32> {\n\tvec![0, 1]\n}"
+      }
+    ],
+    "run": "./leet_program",
+    "channel": "stdin",
+    "build": "rustc -O /run/main.rs -o leet_program",
+    "inputs": [
+      {
+        "stdin": "[2,7]\n9\n"
+      },
+      {
+        "stdin": "[3,2,4]\n6\n"
+      }
+    ]
+  },
+  "withLibraries": {
+    "files": [
+      {
+        "name": "main.rs",
+        "content": "fn twoSum(nums: Vec<i32>, target: i32) -> Vec<i32> {\n\tvec![0, 1]\n}"
+      }
+    ],
+    "run": "cargo run --offline --release --quiet --",
+    "channel": "stdin",
+    "build": "cargo build --offline --release --quiet",
+    "env": {
+      "CARGO_TARGET_DIR": "/lib/target"
+    },
+    "inputs": [
+      {
+        "stdin": "[2,7]\n9\n"
+      },
+      {
+        "stdin": "[3,2,4]\n6\n"
+      }
+    ]
+  }
+}

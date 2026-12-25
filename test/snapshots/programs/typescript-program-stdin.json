@@ -1,0 +1,41 @@
+{
+  "withoutLibraries": {
+    "files": [
+      {
+        "name": "main.ts",
+        "content": "function twoSum(nums: number[], target: number): number[] {\n\treturn [0, 1];\n}"
+      }
+    ],
+    "run": "node /run/main.ts",
+    "channel": "stdin",
+    "inputs": [
+      {
+        "stdin": "[2,7]\n9\n"
+      },
+      {
+        "stdin": "[3,2,4]\n6\n"
+      }
+    ]
+  },
+  "withLibraries": {
+    "files": [
+      {
+        "name": "main.ts",
+        "content": "function twoSum(nums: number[], target: number): number[] {\n\treturn [0, 1];\n}"
+      }
+    ],
+    "run": "node /run/main.ts",
+    "channel": "stdin",
+    "env": {
+      "NODE_PATH": "/lib/node_modules"
+    },
+    "inputs": [
+      {
+        "stdin": "[2,7]\n9\n"
+      },
+      {
+        "stdin": "[3,2,4]\n6\n"
+      }
+    ]
+  }
+}

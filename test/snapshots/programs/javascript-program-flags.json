@@ -1,0 +1,69 @@
+{
+  "withoutLibraries": {
+    "files": [
+      {
+        "name": "main.js",
+        "content": "function twoSum(nums, target) {\n\treturn [0, 1];\n}"
+      }
+    ],
+    "run": "node /run/main.js",
+    "channel": "flags",
+    "flags": [
+      "--list",
+      "--goal"
+    ],
+    "inputs": [
+      {
+        "argv": [
+          "--list",
+          "[2,7]",
+          "--goal",
+          "9"
+        ]
+      },
+      {
+        "argv": [
+          "--list",
+          "[3,2,4]",
+          "--goal",
+          "6"
+        ]
+      }
+    ]
+  },
+  "withLibraries": {
+    "files": [
+      {
+        "name": "main.js",
+        "content": "function twoSum(nums, target) {\n\treturn [0, 1];\n}"
+      }
+    ],
+    "run": "node /run/main.js",
+    "channel": "flags",
+    "flags": [
+      "--list",
+      "--goal"
+    ],
+    "env": {
+      "NODE_PATH": "/lib/node_modules"
+    },
+    "inputs": [
+      {
+        "argv": [
+          "--list",
+          "[2,7]",
+          "--goal",
+          "9"
+        ]
+      },
+      {
+        "argv": [
+          "--list",
+          "[3,2,4]",
+          "--goal",
+          "6"
+        ]
+      }
+    ]
+  }
+}

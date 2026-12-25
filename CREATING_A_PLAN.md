@@ -186,8 +186,8 @@ it passes review on types, and it fails at F5.
 >   lines, function ≤ ~50, JSDoc with `@param`/`@returns`/`@example`.
 > - **Gate:** the command of §6. `rm -rf dist` is
 >   required — `tsc` leaves orphaned output that inflates the pass count into a
->   phantom green. `vscode`-coupled code is verified by the F5 click-path the task
->   names; "F5 and check it works" is not a test.
+>   phantom green. `vscode`-coupled code is tested under `test/host/`, plus the F5 click-path the
+>   task names; "F5 and check it works" is not a test.
 > - **Report in `caveman` register**: findings, not narration. Prose is the thing
 >   the cap is spent on.
 ### Orchestrator — owns
@@ -495,8 +495,8 @@ then TDD, CUPID and DDD**.
   a class of the map. YAGNI still limits **scope**: the map holds only the classes this plan's
   features need, each with a responsibility used by this plan.
 - **TDD.** Every task on a `vscode`-free unit names its test file and its first failing
-  assertion **in the plan**, before an agent is dispatched. `vscode`-coupled work names its
-  F5 manual-pass steps instead.
+  assertion **in the plan**, before an agent is dispatched. `vscode`-coupled work names
+  its test under `test/host/`, and the F5 steps for what that suite cannot see.
 - **DDD.** New concepts get a named type in `src/types/` before behaviour exists. The domain
   model stays `vscode`-free.
 - **Behaviour-preserving refactors need a golden net first** — byte-exact snapshots captured
@@ -790,19 +790,12 @@ whose refinement roles point back at this file has the same defect §5.2 exists 
 
 ## 6. The gate
 
-Every wave ends with the repo gate. `pnpm test` does not work on this checkout: the repo path
-pushes the VS Code IPC socket past the macOS 103-char limit, and the pinned test packages cannot
-start a current VS Code. So:
+Every wave ends with the repo gate, then the VS Code suite once:
 
 ```bash
-rm -rf dist && pnpm compile && pnpm lint && \
-  node node_modules/.pnpm/mocha@*/node_modules/mocha/bin/mocha.js --ui tdd "dist/test/**/*.test.js"
-npx tsc --noEmit
+rm -rf dist && pnpm compile && pnpm lint && pnpm test:node && npx tsc --noEmit
+pnpm test:host
 ```
-
-The plan `docs/plans/engine-3-oop/` repairs the host in its first wave. When `test:node` and
-`test:host` are in `package.json`, they replace the `mocha` line, and the host suite runs once
-per wave.
 
 `rm -rf dist` is **required**, not hygiene: `tsc` does not delete orphaned
 `dist/*.js`, so a renamed or deleted test keeps running from stale output and
@@ -810,7 +803,8 @@ inflates the pass count.
 
 `npx tsc --noEmit` is the type-truth — IDE diagnostics go stale.
 
-`vscode`-coupled code is verified by the **F5 manual pass** only. The plan lists the exact
+`vscode`-coupled code is tested under `test/host/`; the **F5 manual pass** covers what that suite
+cannot see. The plan lists the exact
 click-path per phase; "F5 and check it works" is not a test.
 
 ---
@@ -964,7 +958,7 @@ Before any agent is dispatched, the plan must satisfy:
       (§3.1), and which would not catch taint defects even if it could.
 - [ ] Shared-file (registry/table) edits are assigned to the orchestrator, not a worker.
 - [ ] Every `vscode`-free task names a test file and a first failing assertion.
-- [ ] Every `vscode`-coupled task names its F5 click-path.
+- [ ] Every `vscode`-coupled task names its test under `test/host/`, or its F5 click-path.
 - [ ] Deliberate simplifications carry a `ponytail:` comment naming the ceiling and the
       upgrade path.
 - [ ] Any `.md` artifact format change updates `ARTIFACT_LEETCODE_FILE_FORMAT.md` **in the

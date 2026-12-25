@@ -1,0 +1,24 @@
+[
+  {
+    "program": "cargo",
+    "args": [
+      "fetch"
+    ],
+    "folder": "/lib",
+    "added": {
+      "CARGO_TARGET_DIR": "/lib/target"
+    }
+  },
+  {
+    "program": "cargo",
+    "args": [
+      "build",
+      "--offline",
+      "--release"
+    ],
+    "folder": "/lib",
+    "added": {
+      "CARGO_TARGET_DIR": "/lib/target"
+    }
+  }
+]

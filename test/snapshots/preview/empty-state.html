@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src csp-source 'unsafe-inline'; script-src csp-source 'unsafe-inline';">
+<link rel="stylesheet" href="webview:/src/ui/styles.css">
+<link rel="stylesheet" href="webview:/src/ui/leetcode-preview.css">
+</head>
+<body class="popup-body leetcode-preview">
+<div class="empty-state">
+<p>No exercise open.</p>
+<button id="openBtn" class="btn btn-insert">Open exercise</button>
+</div>
+<script>
+(function () {
+	const vscode = acquireVsCodeApi();
+	const openBtn = document.getElementById('openBtn');
+	if (openBtn) {
+		openBtn.addEventListener('click', () => vscode.postMessage({ command: 'open' }));
+	}
+})();
+</script>
+</body>
+</html>

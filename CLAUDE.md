@@ -9,23 +9,25 @@ pnpm install       # Install deps (no node_modules by default — run after clon
 pnpm compile       # One-off TypeScript build → dist/
 pnpm watch         # Watch mode (preferred during active development)
 pnpm lint          # ESLint over src/
-pnpm test          # compile + lint + tests
+pnpm test          # compile + lint + Node suite + VS Code suite
+pnpm test:node     # Node suite only, from dist/
+pnpm test:host     # VS Code suite only, from dist/
 npx tsc --noEmit   # Type-check only — IDE diagnostics go stale; this is the truth
 ```
 
-`pnpm test` launches a real VS Code instance and fails on this checkout with `listen EINVAL
-… 1.12-main.sock … longer than 103 chars` — the repo path pushes the IPC socket past the
-macOS limit and `--user-data-dir` is ignored. Every test module is `vscode`-free, so run
-**the gate** straight from `dist/`:
+`pnpm test:node` runs every suite outside `test/host/`, without VS Code. `pnpm test:host` starts a
+real VS Code (profile in `/tmp/mdl-vsct`: the repo path is too long for the macOS socket limit) and
+runs `test/host/` only. **The gate:**
 
 ```bash
-pnpm compile && pnpm lint && \
-  node node_modules/.pnpm/mocha@*/node_modules/mocha/bin/mocha.js --ui tdd "dist/test/**/*.test.js"
+rm -rf dist && pnpm compile && pnpm lint && pnpm test:node && npx tsc --noEmit
 ```
+
+Run `pnpm test:host` once before a commit that touches `vscode`-coupled code.
 
 `tsc` does **not** delete orphaned `dist/*.js` — after deleting or renaming any file,
 `rm -rf dist` first or stale compiled tests keep running and inflate the pass count.
-Press **F5** for the Extension Development Host — the only check for `vscode`-coupled code.
+Press **F5** for the Extension Development Host: the check for what the host suite does not cover.
 
 **⚠️ The real exercise vault is ahead of this code.** Since 2026-12-24 its notes carry the
 engine 3.0 keys (`MDArtifact_Type: LeetCode`), and the parser here reads `artifactType: leetcode`
@@ -54,7 +56,8 @@ invites a test to guard the copy instead of the real thing.
   `<vault>/CoderByte/Tests/{function,package,stack}/` — named for the axis, not for the test
   type that used to stand in for it. Renaming the two legacy directories is a vault-write task
   in its own right and has deliberately not been folded into a doc change.
-- Tests in `test/` use **inline fixtures** (`CLAUDE.md`, *Code Style*). A test must never walk
+- Tests in `test/` use **inline fixtures** or the helpers of `test/support/`; stored outputs live in
+  `test/snapshots/`, and only `UPDATE_GOLDEN=1` writes one. A test must never walk
   a vault directory or depend on a machine-local absolute path — it would pass or fail
   depending on whose checkout ran it. To sweep real artifacts, loop the CLI instead:
   ```bash
@@ -166,7 +169,7 @@ src/
 │   └── leetcode-preview.css   # LeetCode-specific blocks (sidebar, nav, badges, settings)
 ├── types/              # constants.ts · languages.ts · leetcode.types.ts
 └── utils/              # Pure, dependency-free: nonce, canonical-json, html, regex, safe-json, time
-test/                   # One *.test.ts per source concern; fixtures inline, no test/fixtures/
+test/                   # One *.test.ts per source concern; host/ needs VS Code, support/ helpers, snapshots/ goldens
 ```
 
 **Naming:** `*.service.ts` = one concern (stateful *or* pure — the suffix names the
@@ -1076,7 +1079,7 @@ every setup/solution block whose `data-language` ≠ the selection; `data-langua
 | `eslint.config.mjs` | Naming conventions, curly braces, `===`, semicolons |
 | `.vscode/launch.json` | Debug launch; other extensions disabled in the host |
 | `.vscode/tasks.json` | `pnpm watch` is the default build task (runs on F5) |
-| `.vscode-test.mjs` | Looks for compiled tests at `dist/test/**/*.test.js` |
+| `.vscode-test.mjs` | The VS Code suite: compiled tests at `dist/test/host/**/*.test.js`, profile in `/tmp/mdl-vsct` |
 
 ## VS Code Extension Notes
 
@@ -1119,9 +1122,9 @@ built.
 - **TDD — test first, where it makes sense.** For any pure, `vscode`-free unit (parsers,
   codegen, env `emit`/`validate`, suite selection, helpers) write the failing test **before**
   the code. `test/*.test.ts` is the pattern: `node:assert`, Mocha **TDD** (`suite`/`test`),
-  inline fixtures. Code that must import `vscode` (webviews, views, commands, timers) is
-  verified by the **F5 manual pass** — don't contort it to be unit-testable; push the logic
-  into a pure helper that *is* tested and keep the `vscode` layer a thin wire.
+  inline fixtures or `test/support/`. Code that must import `vscode` (webviews, views, commands,
+  timers) is tested under `test/host/` in a real VS Code, plus the **F5 manual pass**; keep that
+  layer a thin wire and put the logic into a `vscode`-free class.
 - **Behaviour-preserving refactors need a golden net first** — byte-exact `strictEqual`
   snapshots captured *before* editing and never touched during it
   (`test/leetcode-codegen-golden.test.ts` is the model).
@@ -1278,7 +1281,7 @@ diff of the removed set.
 
 ### Tooling in the loop
 
-Verify with `npx tsc --noEmit` + `pnpm lint` + the mocha gate before calling a change done.
+Verify with `npx tsc --noEmit` + `pnpm lint` + `pnpm test:node` before calling a change done.
 **Trust the tree over any plan or ledger** — verify claimed state (grep the literals, run the
 gate) before acting on a document; tasks here have turned out already done, or deliberately
 done differently, by the time their plan was read.

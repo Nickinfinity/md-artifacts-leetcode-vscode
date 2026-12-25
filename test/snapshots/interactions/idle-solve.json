@@ -1,0 +1,35 @@
+[
+	{
+		"command": "solveIt",
+		"language": "javascript",
+		"options": [
+			"noCompletion",
+			"noAiAgents"
+		],
+		"timeLimitMinutes": 0
+	},
+	{
+		"command": "solveIt",
+		"language": "javascript",
+		"options": [
+			"noAiAgents"
+		],
+		"timeLimitMinutes": 2
+	},
+	{
+		"command": "solveIt",
+		"language": "javascript",
+		"options": [
+			"noAiAgents"
+		],
+		"timeLimitMinutes": 0
+	},
+	{
+		"command": "solveIt",
+		"language": "javascript",
+		"options": [
+			"noAiAgents"
+		],
+		"timeLimitMinutes": 0
+	}
+]

@@ -1,0 +1,5 @@
+{
+	"inactive": "<button id=\"runTestsBtn\" class=\"btn btn-secondary\" disabled=\"\">Run Tests</button>",
+	"postedWhileInactive": 0,
+	"active": "<button id=\"runTestsBtn\" class=\"btn btn-secondary\">Run Tests</button>"
+}

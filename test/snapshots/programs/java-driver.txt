@@ -1,0 +1,90 @@
+===== file Solution.java =====
+import java.util.*;
+
+class Solution {
+public int[] twoSum(int[] nums, int target) {
+	return new int[] {0, 1};
+}
+}
+
+===== file Runner.java =====
+import java.util.*;
+import java.util.function.Supplier;
+
+class Runner {
+	static String __quote(String s) {
+		String r = s.replace("\\", "\\\\").replace("\"", "\\\"");
+		r = r.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
+		return "\"" + r + "\"";
+	}
+
+	static String __json(Object o) {
+		if (o == null) { return "null"; }
+		if (o instanceof String) { return __quote((String) o); }
+		if (o instanceof Character) { return __quote(o.toString()); }
+		if (o instanceof Boolean) { return o.toString(); }
+		if (o instanceof Double || o instanceof Float) {
+			double d = ((Number) o).doubleValue();
+			if (!Double.isInfinite(d) && !Double.isNaN(d) && d == Math.rint(d)) { return String.valueOf((long) d); }
+			return String.valueOf(d);
+		}
+		if (o instanceof Number) { return o.toString(); }
+		if (o.getClass().isArray()) {
+			StringBuilder sb = new StringBuilder("[");
+			int n = java.lang.reflect.Array.getLength(o);
+			for (int i = 0; i < n; i++) {
+				if (i > 0) { sb.append(','); }
+				sb.append(__json(java.lang.reflect.Array.get(o, i)));
+			}
+			return sb.append(']').toString();
+		}
+		if (o instanceof Map) {
+			Map<?, ?> m = (Map<?, ?>) o;
+			List<Object> ks = new ArrayList<>(m.keySet());
+			ks.sort((a, b) -> String.valueOf(a).compareTo(String.valueOf(b)));
+			StringBuilder sb = new StringBuilder("{");
+			for (int i = 0; i < ks.size(); i++) {
+				if (i > 0) { sb.append(','); }
+				sb.append(__quote(String.valueOf(ks.get(i)))).append(':').append(__json(m.get(ks.get(i))));
+			}
+			return sb.append('}').toString();
+		}
+		if (o instanceof Iterable) {
+			StringBuilder sb = new StringBuilder("[");
+			boolean first = true;
+			for (Object e : (Iterable<?>) o) {
+				if (!first) { sb.append(','); }
+				first = false;
+				sb.append(__json(e));
+			}
+			return sb.append(']').toString();
+		}
+		return __quote(String.valueOf(o));
+	}
+
+	public static void main(String[] args) {
+		List<Supplier<Object>> __cases = new ArrayList<>();
+		__cases.add(() -> Solution.twoSum(new int[]{2, 7}, 9));
+		__cases.add(() -> Solution.twoSum(new int[]{3, 2, 4}, 6));
+
+		for (int __i = 0; __i < __cases.size(); __i++) {
+			long __t0 = System.nanoTime();
+			try {
+				Object __r = __cases.get(__i).get();
+				long __ms = (System.nanoTime() - __t0) / 1000000L;
+				System.out.println("__LEET__" + "{\"index\":" + __i + ",\"actual\":" + __quote(__json(__r)) + ",\"ms\":" + __ms + "}");
+			} catch (Throwable __e) {
+				long __ms = (System.nanoTime() - __t0) / 1000000L;
+				String __m = __e.getMessage() == null ? __e.toString() : __e.getMessage();
+				System.out.println("__LEET__" + "{\"index\":" + __i + ",\"error\":" + __quote(__m) + ",\"ms\":" + __ms + "}");
+			}
+			System.out.flush();
+		}
+	}
+}
+
+===== commands =====
+compile: javac Solution.java Runner.java
+run: java -cp . Runner
+env: (none)
+pathPrepend: (none)

@@ -1,0 +1,13 @@
+[
+	{
+		"command": "selectFolder"
+	},
+	{
+		"command": "setUseVaultRoot",
+		"value": true
+	},
+	{
+		"command": "setUseVaultRoot",
+		"value": false
+	}
+]

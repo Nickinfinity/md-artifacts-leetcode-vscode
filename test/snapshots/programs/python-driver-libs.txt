@@ -1,0 +1,42 @@
+===== file sol.py =====
+def twoSum(nums, target):
+    return [0, 1]
+
+===== file runner.py =====
+import json as __json_mod
+import sys as __sys
+import time as __time
+import os as __os
+import importlib.util as __ilu
+
+__here = __os.path.dirname(__os.path.abspath(__file__))
+__spec = __ilu.spec_from_file_location("sol", __os.path.join(__here, "sol.py"))
+__mod = __ilu.module_from_spec(__spec)
+__spec.loader.exec_module(__mod)
+__fn = getattr(__mod, "twoSum")
+
+__cases = [
+    [[2, 7], 9],
+    [[3, 2, 4], 6],
+]
+
+def __canon(v):
+    return __json_mod.dumps(v, sort_keys=True, separators=(',', ':'))
+
+def __emit(obj):
+    __sys.stdout.write("__LEET__" + __json_mod.dumps(obj) + "\n")
+    __sys.stdout.flush()
+
+for __i, __a in enumerate(__cases):
+    __t0 = __time.time()
+    try:
+        __r = __fn(*__a)
+        __emit({"index": __i, "actual": __canon(__r), "ms": int((__time.time() - __t0) * 1000)})
+    except Exception as __e:
+        __emit({"index": __i, "error": str(__e), "ms": int((__time.time() - __t0) * 1000)})
+
+===== commands =====
+compile: (none)
+run: python3 runner.py
+env: {"VIRTUAL_ENV":"/lib"}
+pathPrepend: /lib/bin
