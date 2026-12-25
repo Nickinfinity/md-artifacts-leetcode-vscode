@@ -27,6 +27,11 @@ pnpm compile && pnpm lint && \
 `rm -rf dist` first or stale compiled tests keep running and inflate the pass count.
 Press **F5** for the Extension Development Host — the only check for `vscode`-coupled code.
 
+**⚠️ The real exercise vault is ahead of this code.** Since 2026-12-24 its notes carry the
+engine 3.0 keys (`MDArtifact_Type: LeetCode`), and the parser here reads `artifactType: leetcode`
+only. Until the extension runs on the engine, F5 and the vault sweep need an export of the vault's
+commit `9ba4587`, the last one in the format described below.
+
 ### ⚠️ Artifacts live in the vault, never in this repo
 
 **Never create or keep `.md` exercise artifacts inside this repository.** There is no
@@ -1089,14 +1094,15 @@ every setup/solution block whose `data-language` ≠ the selection; `data-langua
 
 ### ⚠️ Methodology (READ FIRST)
 
-**TDD, CUPID, DDD**, in that order.
+**DRY and OOP decide the design** (*Design rules* below); **TDD, CUPID, DDD** decide how it is
+built.
 
 > **Planning a multi-agent feature? Read [CREATING_A_PLAN.md](CREATING_A_PLAN.md) first.** It
-> owns the process: where plan files live (`docs/plans/<feature>/`, branch-local, deleted
-> before the PR merges — `develop` and `main` never carry them), the orchestrator/worker
-> topology, the skills every agent loads (`caveman`, `ponytail`, `mastering-typescript`), the
-> static-analysis rule (§3.1 — the IDE extension, **not** `sonar-analyze`), the six-field task
-> format, and the ledger. This section stays the authority on *how to write the code*; that
+> owns the process: where plan files live (`docs/plans/<feature>/`, local only, never committed),
+> the orchestrator/worker topology, the skills every agent loads (`caveman`, `ponytail`,
+> `mastering-typescript`), the static-analysis rule (§3.1 — the IDE extension, **not**
+> `sonar-analyze`), the class map (§4.1), the task format, the refinement passes (§5.3), and the
+> ledger. This section stays the authority on *how to write the code*; that
 > file is the authority on *how a plan is structured and executed*.
 
 > **Dispatching workers in parallel? Disjoint `Owns` is not enough.** `tsc` compiles one
@@ -1129,6 +1135,37 @@ every setup/solution block whose `data-language` ≠ the selection; `data-langua
   `src/types/` and drive the names in `services/`. The domain model stays free of VS Code
   types — `vscode` is an adapter at the edges (commands, panels, views), never in core
   services. New concepts get a named type before behaviour.
+
+### ⚠️ Design rules — DRY, OOP, SOLID, design patterns
+
+**All code follows these: `src/` and the test helpers.** Most of today's code does not yet. A plan
+moves it (`docs/plans/engine-3-oop/`, local only), not a drive-by edit. New code never adds a loose
+function, even next to old ones. The parser modules are the one exception: that plan deletes them.
+
+- **DRY comes first.** One owner per behaviour. Search `src/` and the shared package for an
+  existing owner before adding a class; extend it if there is one.
+- **Behaviour lives in classes** behind small role interfaces, each playing a named design
+  pattern. Every class and interface doc says `Pattern: <name> (<role>)`; plain data says
+  `Value Object` or `DTO`. A pattern that does not describe the class is a defect.
+- **No loose function.** Every exported behaviour is a method; a private helper is a private
+  method. Exempt: `activate` / `deactivate`, constant tables, texts of programs that run
+  elsewhere (page scripts, generated drivers), `suite` / `test` blocks.
+- **Reuse through abstraction.** A second use extends, composes or parameterises the existing
+  class: Template Method for a shared frame, Strategy for a varying step, Decorator for an
+  addition. Never a copy. A `switch` over a language, a check kind or an exercise type is a
+  Strategy that is missing.
+- **Decoupled from VS Code and from processes.** A feature class takes an interface for prompts,
+  notices, tabs, settings, files and child processes; only its Adapter calls the real thing.
+- **Constructor injection from one Composition Root.** No Service Locator, no module-level
+  mutable state.
+- **No unused code.** Delete an export without a user, and whatever the shared package
+  (`md-artifacts-client-lib-ts`) or the engine already owns, in the same change.
+- **A refactor changes no pixel and no event**: HTML, ids, CSS, texts, webview messages,
+  commands, menus and settings stay as they are.
+- **Constant tables stay constants** (`src/types/`) and are passed in.
+- **The plan's class map is the design** ([CREATING_A_PLAN.md](CREATING_A_PLAN.md) §4.1). An
+  interface with one implementation is correct when the map names it as a seam.
+- **KISS and `ponytail` apply only inside a class's body**, never to the design.
 
 ### ⚠️ Principles
 
@@ -1163,10 +1200,9 @@ every setup/solution block whose `data-language` ≠ the selection; `data-langua
   resuming boundary matching inside it. Its `boundaryOutsideFence` is **exported** so
   `extractDescription` finds its "first heading" the same fence-aware way — v2 puts YAML in the
   body, so a column-zero `#` before the first heading is now reachable as a comment.
-- **KISS / YAGNI** — the simplest thing that works. No interface with one implementation, no
-  factory for one product, no config for a value that never changes. Don't extract a one-line
-  predicate into its own module because a plan said so; extract when a second caller or a
-  real test needs it.
+- **KISS / YAGNI** — inside a class's body: the smallest correct one, no option nobody passes, no
+  config for a value that never changes. YAGNI also limits scope: no class without a user in the
+  change that adds it.
 - **DOTW** — one concern per file, per function, per class.
 
 ### ⚠️ Security
@@ -1205,11 +1241,12 @@ belongs in a sibling — one import line is cheap, a 1000-line file is paid for 
 
 ### Where files go
 
-1. **Domain logic** → `services/*.service.ts` (one concern) + a `*.helpers.ts` sibling for
-   its pure functions. Never in a command or panel file — those wire VS Code to services and
-   hold no logic.
-2. **Pure and stateless** → that `*.helpers.ts` (create it if absent); pure *and
-   cross-cutting* → `src/utils/`, one file per concern.
+New behaviour is a class (*Design rules*), one per file, named after the class in kebab-case.
+
+1. **Domain logic** → a class under `services/`. Never in a command or panel file — those wire
+   VS Code to services and hold no logic.
+2. **Pure and stateless** → also a class; pure *and cross-cutting* → `src/utils/`, one file per
+   concern. The `*.helpers.ts` files of today are not extended with new functions.
 3. **Types** → `src/types/`: widely-depended config in `constants.ts`, language metadata in
    `languages.ts`, domain types in `leetcode.types.ts`. Types that hold `vscode` types
    (`PanelCtx`, `ChallengeSession`, `env.types.ts`) stay beside their owner — `src/types/`
