@@ -1,6 +1,8 @@
+import { Html } from 'md-artifacts-client-lib-ts/html';
 import { hasFinalTests, publicCount } from '../../services/leetcode-suite.helpers.js';
 import type { ParsedLeetCode, ProjectCheck } from '../../types/leetcode.types.js';
-import { escHtml } from '../../utils/html.helpers.js';
+
+const html = new Html();
 
 /**
  * The preview panel's test-count line — how many cases, or which checks, gate
@@ -80,7 +82,7 @@ function renderSuiteCounts(p: ParsedLeetCode): string {
 /**
  * One count line for a single declared check: its name, kind, and how it grades.
  *
- * The name is artifact-authored free text, so it goes through `escHtml`; `kind`
+ * The name is artifact-authored free text, so it goes through `Html.escape`; `kind`
  * is a narrowed literal union and needs none.
  *
  * @param check - The declared check.
@@ -91,7 +93,7 @@ function renderSuiteCounts(p: ParsedLeetCode): string {
  * // → '<div class="tests-count">counter (dom-assert) · 3 public · 1 hidden</div>'
  */
 function renderCheckCount(check: ProjectCheck): string {
-	const label = `${escHtml(check.name)} (${check.kind})`;
+	const label = `${html.escape(check.name)} (${check.kind})`;
 	return `<div class="tests-count">${label} &middot; ${gradedBy(check)}</div>`;
 }
 

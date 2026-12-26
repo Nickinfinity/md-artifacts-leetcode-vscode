@@ -1,3 +1,4 @@
+import { Html } from 'md-artifacts-client-lib-ts/html';
 import { formatRemaining } from '../../services/leetcode-challenge.helpers.js';
 import { resolveLangId } from '../../services/language-map.service.js';
 import type {
@@ -8,7 +9,6 @@ import type {
 	TestResult,
 	TimerTick,
 } from '../../types/leetcode.types.js';
-import { escHtml } from '../../utils/html.helpers.js';
 import { renderMarkdownLite } from '../../utils/markdown-lite.js';
 import {
 	renderControls,
@@ -17,6 +17,8 @@ import {
 } from './leetcodePreview.controls.js';
 import { renderTestCounts } from './leetcodePreview.counts.js';
 import { renderLibChips } from './leetcodePreview.libs.js';
+
+const html = new Html();
 
 /**
  * Renders the full HTML document for the LeetCode preview panel.
@@ -67,7 +69,7 @@ export function renderLeetCodePreviewHtml(
 	const unlimited = timer?.unlimited ?? false;
 	const body = [
 		renderNavHeader(state, timerLabel, unlimited),
-		`<h1 class="leet-title">${escHtml(parsed.title)}</h1>`,
+		`<h1 class="leet-title">${html.escape(parsed.title)}</h1>`,
 		renderBadgesRow(parsed),
 		renderDescription(parsed),
 		renderExamples(parsed),
@@ -134,9 +136,9 @@ export function renderProjectResultsHtml(outcomes: ProjectCheckOutcome[]): strin
 		const cls = outcome.passed ? 'test-pass' : 'test-fail';
 		const verdict = outcome.passed ? 'pass' : 'fail';
 		const detail = outcome.detail
-			? `<div class="hint"><pre>${escHtml(outcome.detail)}</pre></div>`
+			? `<div class="hint"><pre>${html.escape(outcome.detail)}</pre></div>`
 			: '';
-		return `<div class="test-result ${cls}"><div><strong>${escHtml(outcome.name)}</strong>`
+		return `<div class="test-result ${cls}"><div><strong>${html.escape(outcome.name)}</strong>`
 			+ ` &middot; ${verdict}</div>${detail}</div>`;
 	}).join('\n');
 
@@ -163,9 +165,9 @@ export function renderProjectResultsHtml(outcomes: ProjectCheckOutcome[]): strin
 export function renderBigOEstimateHtml(estimate: BigOEstimate): string {
 	return [
 		'<div class="bigo-line">',
-		`<div><strong>Big-O: ${escHtml(estimate.notation)}</strong> `,
-		`<span class="hint">(heuristic &middot; ${escHtml(estimate.confidence)} confidence)</span></div>`,
-		`<div class="hint">reason: ${escHtml(estimate.reason)}</div>`,
+		`<div><strong>Big-O: ${html.escape(estimate.notation)}</strong> `,
+		`<span class="hint">(heuristic &middot; ${html.escape(estimate.confidence)} confidence)</span></div>`,
+		`<div class="hint">reason: ${html.escape(estimate.reason)}</div>`,
 		'</div>',
 	].join('');
 }
@@ -223,11 +225,11 @@ function computeSummaryClass(passed: number, total: number): string {
 /** Build the difficulty / status / algorithm badges row. */
 function renderBadgesRow(p: ParsedLeetCode): string {
 	const parts: string[] = [
-		`<span class="badge difficulty-${p.difficulty}">${escHtml(p.difficulty)}</span>`,
-		`<span class="badge status-${p.status}">${escHtml(p.status)}</span>`,
+		`<span class="badge difficulty-${p.difficulty}">${html.escape(p.difficulty)}</span>`,
+		`<span class="badge status-${p.status}">${html.escape(p.status)}</span>`,
 	];
 	if (p.algorithm) {
-		parts.push(`<span class="tag">${escHtml(p.algorithm)}</span>`);
+		parts.push(`<span class="tag">${html.escape(p.algorithm)}</span>`);
 	}
 	return `<div class="badges">${parts.join('')}</div>`;
 }
@@ -249,8 +251,8 @@ function renderExamples(p: ParsedLeetCode): string {
 	if (p.examples.length === 0) { return ''; }
 	const cards = p.examples.map(ex => [
 		'<div class="example-card">',
-		`<div><span class="label">Input:</span> <code>${escHtml(ex.input)}</code></div>`,
-		`<div><span class="label">Output:</span> <code>${escHtml(ex.output)}</code></div>`,
+		`<div><span class="label">Input:</span> <code>${html.escape(ex.input)}</code></div>`,
+		`<div><span class="label">Output:</span> <code>${html.escape(ex.output)}</code></div>`,
 		'</div>',
 	].join('')).join('\n');
 	return `<div class="slabel">Examples</div>${cards}`;
@@ -269,9 +271,9 @@ function renderSolutionsSection(p: ParsedLeetCode): string {
 		const labelTxt = s.label ? `${s.label} — ` : '';
 		const langId = resolveLangId(s.language);
 		return [
-			`<div class="solution-block" data-language="${escHtml(langId)}" data-index="${i}">`,
-			`<div class="slabel">${escHtml(labelTxt)}${escHtml(langId)}</div>`,
-			`<pre class="code"><code>${escHtml(s.code)}</code></pre>`,
+			`<div class="solution-block" data-language="${html.escape(langId)}" data-index="${i}">`,
+			`<div class="slabel">${html.escape(labelTxt)}${html.escape(langId)}</div>`,
+			`<pre class="code"><code>${html.escape(s.code)}</code></pre>`,
 			'</div>',
 		].join('');
 	}).join('\n');
@@ -298,7 +300,7 @@ function renderResultRow(r: TestResult): string {
 	if (r.error) {
 		return [
 			'<div class="test-row test-error">',
-			`<div><strong>${label}</strong> error: ${escHtml(r.error)}</div>`,
+			`<div><strong>${label}</strong> error: ${html.escape(r.error)}</div>`,
 			'</div>',
 		].join('');
 	}
@@ -317,11 +319,11 @@ function renderResultRow(r: TestResult): string {
 	const inputStr = JSON.stringify(r.input);
 	const actualLine = r.passed
 		? ''
-		: `<div>actual: <code>${escHtml(r.actual)}</code></div>`;
+		: `<div>actual: <code>${html.escape(r.actual)}</code></div>`;
 	return [
 		`<div class="test-row ${cls}">`,
-		`<div><strong>${label}</strong> input: <code>${escHtml(inputStr)}</code></div>`,
-		`<div>expected: <code>${escHtml(expected)}</code></div>`,
+		`<div><strong>${label}</strong> input: <code>${html.escape(inputStr)}</code></div>`,
+		`<div>expected: <code>${html.escape(expected)}</code></div>`,
 		actualLine,
 		`<div class="duration">${r.duration} ms</div>`,
 		'</div>',
@@ -384,7 +386,7 @@ function shell(body: string, cssUris: string[], cspSource: string, phase: Challe
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${cspSource} 'unsafe-inline'; script-src ${cspSource} 'unsafe-inline';">
 ${linkTag}
 </head>
-<body class="popup-body leetcode-preview" data-phase="${escHtml(phase)}">
+<body class="popup-body leetcode-preview" data-phase="${html.escape(phase)}">
 ${body}
 <script>
 (function () {

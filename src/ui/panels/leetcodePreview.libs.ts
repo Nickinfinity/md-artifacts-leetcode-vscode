@@ -1,7 +1,9 @@
-import { escHtml } from '../../utils/html.helpers.js';
+import { Html } from 'md-artifacts-client-lib-ts/html';
 import { ecosystemFor } from '../../services/libs/lib-ecosystem.js';
 import { resolveLangId } from '../../services/language-map.service.js';
 import type { ParsedLeetCode } from '../../types/leetcode.types.js';
+
+const html = new Html();
 
 /**
  * Render an artifact's declared libraries as one chip per spec, grouped by
@@ -13,7 +15,7 @@ import type { ParsedLeetCode } from '../../types/leetcode.types.js';
  * `data-language`, so the webview's existing selector filter shows only the
  * chips for the language being solved, exactly as it does for starter code.
  *
- * Every value goes through `escHtml`: a spec is artifact-authored text.
+ * Every value goes through `Html.escape`: a spec is artifact-authored text.
  *
  * @param parsed - Parsed LeetCode artifact.
  * @returns HTML for the chips, or `''` when nothing is declared — never an
@@ -30,10 +32,10 @@ export function renderLibChips(parsed: ParsedLeetCode): string {
 	const blocks = entries.map(([language, specs]) => {
 		const langId = resolveLangId(language);
 		const registry = ecosystemFor(langId);
-		const chips = specs.map(spec => `<span class="lib-chip">${escHtml(spec)}</span>`).join('');
-		const label = registry === undefined ? 'libraries' : `${escHtml(registry)} libraries`;
+		const chips = specs.map(spec => `<span class="lib-chip">${html.escape(spec)}</span>`).join('');
+		const label = registry === undefined ? 'libraries' : `${html.escape(registry)} libraries`;
 		return [
-			`<div class="lib-block" data-language="${escHtml(langId)}">`,
+			`<div class="lib-block" data-language="${html.escape(langId)}">`,
 			`<div class="slabel">${label}</div>`,
 			`<div class="lib-chips">${chips}</div>`,
 			'</div>',

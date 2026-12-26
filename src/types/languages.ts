@@ -2,8 +2,8 @@
  * The languages this extension can actually **run** — i.e. every language that
  * has a code-generation path, a test environment, and a local runtime probe.
  *
- * This is deliberately narrower than the cosmetic `LANG_ALIAS` / `LANG_EXT`
- * tables (which name dozens of languages purely so a fenced block resolves to a
+ * This is deliberately narrower than the `LanguageCatalog` of the shared package
+ * (which names dozens of languages purely so a fenced block resolves to a
  * sensible `languageId` and file extension). A language is a `LangId` only when
  * a solver can Solve It → Run Tests → Submit in it end to end.
  */
@@ -22,13 +22,13 @@ export interface LanguageConfig {
 	readonly id: LangId;
 	/** Human label shown in "Install X to run tests" and the selector. */
 	readonly displayName: string;
-	/** Temp-file extension (no dot). Must equal `LANG_EXT[id]`. */
+	/** Temp-file extension (no dot). Must equal `ExerciseLanguages.extension(id)`. */
 	readonly fileExt: string;
 	/** Single-line comment lead used when stubbing the solution placeholder. */
 	readonly commentPrefix: '#' | '//';
 	/** Shell probe (argv[0] + `--version`) proving the runtime is installed. */
 	readonly detectCmd: string;
-	/** Fence shorthands that resolve to `id` — every one lives in `LANG_ALIAS`. */
+	/** Fence shorthands that resolve to `id` — `ExerciseLanguages` reads them. */
 	readonly aliases: readonly string[];
 	/**
 	 * Registry that serves this language's `libs:`.

@@ -112,6 +112,9 @@
     "test:node": "mocha --ui tdd \"dist/test/**/*.test.js\" --ignore \"dist/test/host/**\"",
     "test:host": "rm -rf /tmp/mdl-vsct /tmp/mdl-vsct-cfg && vscode-test"
   },
+  "dependencies": {
+    "md-artifacts-client-lib-ts": "git+https://github.com/Nickinfinity/md-artifacts-client-lib-ts.git#v0.1.1"
+  },
   "devDependencies": {
     "@types/mocha": "^10.0.10",
     "@types/node": "25.6.0",

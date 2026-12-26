@@ -162,13 +162,18 @@ src/
 │   └── test-envs/      # (test type × language) envs, each declaring the leetcode types it serves
 │       ├── function/   # The five `function` envs, all built by makeFunctionEnv(spec)
 │       └── project/    # Multi-file, check-graded: files writer, installer, render driver, check kinds
+├── languages/          # ExerciseLanguages: names on a fence → id, runnable language, extension
+├── ports/              # Interfaces to VS Code and processes; `vs-*.ts` are their only VS Code adapters
+├── process/            # NodeProcessRunner, the door to `node:child_process` for new code
+├── screens/            # HTML of the pages, one class per part
+├── shared/             # Small text classes that know neither VS Code nor Node
 ├── ui/
 │   ├── panels/         # Webview HTML renderers + message handling (settings, preview)
 │   ├── views/          # Activity-Bar WebviewView providers (sidebar)
 │   ├── styles.css      # Shared webview chrome
 │   └── leetcode-preview.css   # LeetCode-specific blocks (sidebar, nav, badges, settings)
 ├── types/              # constants.ts · languages.ts · leetcode.types.ts
-└── utils/              # Pure, dependency-free: nonce, canonical-json, html, regex, safe-json, time
+└── utils/              # One-line calls to the classes of `shared/` and `screens/`, until their callers move
 test/                   # One *.test.ts per source concern; host/ needs VS Code, support/ helpers, snapshots/ goldens
 ```
 
@@ -243,8 +248,8 @@ on the very next open) and browses it **one level at a time** in a loop, never a
 
 ### Ported couplings
 
-Three cross-module couplings were rewired so this repo has no dependency on the core repo:
-`escHtml` → [utils/html.helpers.ts](src/utils/html.helpers.ts) · `patchFrontmatterField` →
+Two cross-module couplings were rewired so this repo has no dependency on the core repo:
+`patchFrontmatterField` →
 [frontmatter-patcher.service.ts](src/services/frontmatter-patcher.service.ts) ·
 `validateObsidianVault` → trimmed [vault.service.ts](src/services/vault.service.ts).
 
@@ -272,11 +277,13 @@ A locked artifact (`practice.locked: true`) makes the extension ignore the poste
 running timer dies. Terminal renders *seed* their state into the document
 (`renderLeetCodePreviewHtml`'s `resultsHtml` / `timer` args); everything live is `postMessage`.
 
-**No runtime dependencies** — VS Code API + Node built-ins (`node:child_process`,
-`node:crypto`, `node:fs/promises`, `node:os`, `node:path`) only. `highlight.js` from the core
-repo is **not** a dependency; the preview panel does not syntax-highlight.
+**One runtime dependency: the shared package `md-artifacts-client-lib-ts`**, from its git
+repository, pinned in `package.json` and allowed to build in `pnpm-workspace.yaml`. Its `/core`,
+`/html` and `/testing` load in plain Node; `/vscode` needs VS Code. Everything else is VS Code API
++ Node built-ins. `highlight.js` from the core repo is **not** a dependency; the preview panel does
+not syntax-highlight.
 
-Precisely: **the extension ships zero; an exercise declares its own.** A `libs:` block is
+Precisely: **the extension ships no library for exercises; an exercise declares its own.** A `libs:` block is
 installed at run time into a shared cache under `os.tmpdir()`, never into this repo's
 `package.json` — so the invariant is about what is *bundled*, not about what an artifact may
 resolve. See *Library support* below and `ARTIFACT_LEETCODE_FILE_FORMAT.md` §9.4.
@@ -471,9 +478,9 @@ java/python/javascript/rust/typescript, open-ended for a future display-only lan
 `LangId`, so a type-mappable language that never becomes runnable can't force a fake codegen
 entry. Both tables happen to cover the same five languages today now that Rust and TypeScript
 are runnable, but the split still guards against the next type-mappable-only addition. The
-broad **cosmetic** tables (`LANG_ALIAS`, `LANG_EXT` — 40+ fence→id/ext entries) stay in
-`constants.ts` and are *not* folded into the runnable-language registry; a consistency test
-guards them against drift.
+broad **cosmetic** tables (fence → id, id → extension) are the `LanguageCatalog` of the shared
+package. `ExerciseLanguages` ([exercise-languages.ts](src/languages/exercise-languages.ts)) asks it
+and adds the aliases of `LANGUAGES`; a consistency test guards the two against drift.
 
 ### Code generation
 
@@ -1028,7 +1035,7 @@ modes from a single `deadline: number | null`: bounded (`timeLimit > 0`) counts 
 `startedAt + minutes × 60_000` and auto-submits at zero through the same `handleSubmit` a
 click uses; unlimited (`deadline = null`) counts **up** and **never** auto-submits —
 `expire()` fires only when `!unlimited && ms <= 0`. Both render through the same `MM:SS`
-formatter (`formatClock`, [utils/time.helpers.ts](src/utils/time.helpers.ts)); the status bar
+formatter (`DurationText.clock`, [shared/duration-text.ts](src/shared/duration-text.ts)); the status bar
 appends `· no limit` when unlimited. Ticks fan out from `startTimer()` through
 `ChallengeCallbacks.onTick(tick)` to the view provider's `timerSeed()` (initial render) and
 `postTick()` (live webview). Expiry warns but never closes the editor or lifts restrictions —
@@ -1047,16 +1054,16 @@ test-count line, `# Setup` starter blocks, reference solutions collapsed behind 
 `app builds (build) · pass/fail on exit status`, `catalogue filter (function) · 2 public · 3
 hidden`. Reading the function suite for a project told a build-only exercise it had **`0
 tests`** and made the Next.js spike's second check invisible, so a solver could not see
-everything gating their Submit. Check **names are artifact-authored** and go through `escHtml`;
+everything gating their Submit. Check **names are artifact-authored** and go through `Html.escape`;
 case values never render, public or hidden.
 
-The **description is Markdown** and renders through `renderMarkdownLite`
-([utils/markdown-lite.ts](src/utils/markdown-lite.ts)) — paragraphs, headings, lists,
+The **description is Markdown** and renders through `MarkdownView`
+([markdown-view.ts](src/screens/parts/markdown-view.ts)) — paragraphs, headings, lists,
 blockquotes, inline code, bold/italic, `http(s)` links, and nothing else. It is a *whitelist*
-renderer, not a parser with an HTML passthrough: the source is `escHtml`'d **first** and markup
+renderer, not a parser with an HTML passthrough: the source is escaped **first** and markup
 is only ever added by those rules, so an artifact's own prose cannot inject HTML, and a
 `javascript:`/`data:`/relative link renders as its bare label. Everywhere else in the panel
-still interpolates through plain `escHtml`.
+still interpolates through plain `Html.escape`.
 
 Controls are **phase-driven, not `disabled`-gated**: `renderControls(state, parsed)` and
 `renderNavHeader(state, …)` ([leetcodePreview.controls.ts](src/ui/panels/leetcodePreview.controls.ts))
@@ -1163,6 +1170,9 @@ function, even next to old ones. The parser modules are the one exception: that 
   (`md-artifacts-client-lib-ts`) or the engine already owns, in the same change.
 - **A refactor changes no pixel and no event**: HTML, ids, CSS, texts, webview messages,
   commands, menus and settings stay as they are.
+- **`test/architecture.test.ts` checks the rules it can** with the rules of the shared package.
+  `test/architecture.allowlist.ts` lists what is not converted yet; an entry that hides nothing
+  fails, so the list only shrinks. New code never gets an entry.
 - **Constant tables stay constants** (`src/types/`) and are passed in.
 - **The plan's class map is the design** ([CREATING_A_PLAN.md](CREATING_A_PLAN.md) §4.1). An
   interface with one implementation is correct when the map names it as a seam.
@@ -1173,9 +1183,9 @@ function, even next to old ones. The parser modules are the one exception: that 
 - **DRY — one authority per cross-cutting concern.** A second copy is drift waiting to
   happen; this repo was already bitten (codegen knew `rust`, the runner table did not).
   **Never hardcode a language or test-type list inline** — derive it (`LANGUAGES`,
-  `languagesForType`, `VALID_*`). Reuse `src/utils/` before writing a helper: `escapeRe`,
-  `safeJsonParse`, `canonicalJson`, `escHtml`, `renderMarkdownLite`, `getNonce`,
-  `splitMs`/`formatClock`/`formatDuration`, plus `sectionBounds` (shared by the section *reader* and the attempts
+  `languagesForType`, `VALID_*`). Reuse before writing: `LiteralPattern`,
+  `SafeJson`, `CanonicalJson`, `UntrustedText`, `DurationText` (`src/shared/`), `MarkdownView`
+  (`src/screens/`), `Html` (package), plus `sectionBounds` (shared by the section *reader* and the attempts
   *writer*, which used to mirror each other and drift).
   **Three authorities own reading a `.md` artifact's config, and none may be re-implemented**
   ([leetcode-config-blocks.helpers.ts](src/services/leetcode-config-blocks.helpers.ts)):
@@ -1211,7 +1221,7 @@ function, even next to old ones. The parser modules are the one exception: that 
 `.md` artifacts, their test JSON, and the solution buffer are all **untrusted input**.
 
 - **Parse defensively:** no `any`, no unchecked casts, no unguarded `JSON.parse` — use
-  `safeJsonParse<T>()` ([utils/safe-json.ts](src/utils/safe-json.ts)), which returns `null`
+  `SafeJson.parse<T>()` ([shared/safe-json.ts](src/shared/safe-json.ts)), which returns `null`
   instead of throwing. Malformed input degrades to a documented default, never a crash.
 - **Subprocesses:** run commands are **fixed literals** owned by the env (`javac
   Solution.java Runner.java`, `node runner.js`) executed with the temp dir as `cwd`. User
@@ -1221,8 +1231,8 @@ function, even next to old ones. The parser modules are the one exception: that 
 - **Filesystem:** attempts are written only under `globalStorageUri/attempts/` with names
   minted by `exerciseFileName`; vault reads stay under the validated root. Never join a raw
   title or user string into a path.
-- **Webviews:** every interpolated value goes through `escHtml`; keep the CSP `<meta>`,
-  `getNonce()`, and `localResourceRoots` restricted to `src/ui`.
+- **Webviews:** every interpolated value goes through `Html.escape` of the shared package; keep the
+  CSP `<meta>`, `Html.nonce()`, and `localResourceRoots` restricted to `src/ui`.
 - No secrets in code, logs, or committed fixtures.
 
 ### File complexity limits
@@ -1246,7 +1256,7 @@ New behaviour is a class (*Design rules*), one per file, named after the class i
 
 1. **Domain logic** → a class under `services/`. Never in a command or panel file — those wire
    VS Code to services and hold no logic.
-2. **Pure and stateless** → also a class; pure *and cross-cutting* → `src/utils/`, one file per
+2. **Pure and stateless** → also a class; pure *and cross-cutting* → `src/shared/`, one file per
    concern. The `*.helpers.ts` files of today are not extended with new functions.
 3. **Types** → `src/types/`: widely-depended config in `constants.ts`, language metadata in
    `languages.ts`, domain types in `leetcode.types.ts`. Types that hold `vscode` types
@@ -1295,7 +1305,7 @@ repo.
 only — **no taint/dataflow analysis**, so no tool in this repo will ever catch an injection or
 path-traversal defect. The threat model in the Security section above is therefore held by
 construction alone: argv arrays via `execFile` (never command strings), normalise-and-assert
-every user-influenced path before a write, `escHtml` every webview interpolation, guard every
+every user-influenced path before a write, `Html.escape` every webview interpolation, guard every
 parse. On those surfaces a human or reviewer read is not a second opinion — it is the only
 check. If the extension is ever absent, say so rather than reporting a clean pass.
 

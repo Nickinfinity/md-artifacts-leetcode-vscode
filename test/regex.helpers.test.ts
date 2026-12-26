@@ -1,5 +1,5 @@
 import * as assert from 'node:assert';
-import { escapeRe } from '../src/utils/regex.helpers.js';
+import { LiteralPattern } from '../src/shared/literal-pattern.js';
 
 /**
  * Unit tests for the shared regex-literal escaper used everywhere a
@@ -7,32 +7,33 @@ import { escapeRe } from '../src/utils/regex.helpers.js';
  * (`declaresFunction`, the three `function` test envs, the solution-meta
  * fence lookup).
  */
-suite('regex.helpers', () => {
+suite('LiteralPattern', () => {
+    const literal = new LiteralPattern();
 
-    suite('escapeRe', () => {
+    suite('escape', () => {
 
         test('escapes every regex-special character', () => {
             const special = '.*+?^${}()|[]\\';
-            const re = new RegExp(`^${escapeRe(special)}$`);
+            const re = new RegExp(`^${literal.escape(special)}$`);
             assert.ok(re.test(special));
         });
 
         test('a name with regex-special chars matches only itself', () => {
-            const re = new RegExp(escapeRe('a.b(c)'));
+            const re = new RegExp(literal.escape('a.b(c)'));
             assert.ok(re.test('a.b(c)'));
             assert.ok(!re.test('axb(c)'));
         });
 
         test('a plain alphanumeric name is left unchanged', () => {
-            assert.strictEqual(escapeRe('twoSum'), 'twoSum');
+            assert.strictEqual(literal.escape('twoSum'), 'twoSum');
         });
 
         test('empty string escapes to empty string', () => {
-            assert.strictEqual(escapeRe(''), '');
+            assert.strictEqual(literal.escape(''), '');
         });
 
         test('a bracket-heavy name still matches literally', () => {
-            const re = new RegExp(escapeRe('list[i]'));
+            const re = new RegExp(literal.escape('list[i]'));
             assert.ok(re.test('list[i]'));
             assert.ok(!re.test('listXiY'));
         });

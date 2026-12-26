@@ -1,8 +1,10 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { escHtml } from '../../utils/html.helpers.js';
+import { Html } from 'md-artifacts-client-lib-ts/html';
 import type { LibInstaller, MavenLibSpec, RunArgv } from './lib-ecosystem.js';
 import { parseMavenSpec } from './lib-spec.helpers.js';
+
+const html = new Html();
 
 /** Where `dependency:copy-dependencies` drops the jars, relative to the cache dir. */
 export const JARS_SUBDIR = 'jars';
@@ -34,7 +36,7 @@ function dependencyElement(spec: MavenLibSpec): string {
 		...(spec.packaging === undefined ? [] : [['type', spec.packaging]]),
 		...(spec.classifier === undefined ? [] : [['classifier', spec.classifier]]),
 	];
-	const body = rows.map(([tag, value]) => `\t\t\t<${tag}>${escHtml(value)}</${tag}>`).join('\n');
+	const body = rows.map(([tag, value]) => `\t\t\t<${tag}>${html.escape(value)}</${tag}>`).join('\n');
 	return `\t\t<dependency>\n${body}\n\t\t</dependency>`;
 }
 

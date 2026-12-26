@@ -1,5 +1,6 @@
 import * as assert from 'node:assert';
-import { LANG_ALIAS, LANG_EXT } from '../src/types/constants.js';
+import { LANGUAGE_TABLES, LanguageCatalog } from 'md-artifacts-client-lib-ts/core';
+import { ExerciseLanguages } from '../src/languages/exercise-languages.js';
 import {
     isLangId,
     LANG_IDS,
@@ -9,11 +10,12 @@ import {
 
 /**
  * The `LANGUAGES` registry is the single source of truth for the runnable-language
- * set. These tests lock it against the cosmetic `LANG_ALIAS` / `LANG_EXT` tables so
+ * set. These tests lock it against the answers of `ExerciseLanguages` so
  * the two can never drift (the drift the refactor exists to kill), and pin the id
  * set so a language can't be silently added or dropped without updating this test.
  */
 suite('languages registry', () => {
+    const languages = new ExerciseLanguages(new LanguageCatalog(LANGUAGE_TABLES));
 
     test('the runnable set is exactly the five executable languages', () => {
         assert.deepStrictEqual([...LANG_IDS].sort((a, b) => a.localeCompare(b)),
@@ -26,18 +28,18 @@ suite('languages registry', () => {
         }
     });
 
-    test('each fileExt agrees with LANG_EXT (no extension drift)', () => {
+    test('each fileExt agrees with ExerciseLanguages (no extension drift)', () => {
         for (const id of LANG_IDS) {
-            assert.strictEqual(LANGUAGES[id].fileExt, LANG_EXT[id],
-                `fileExt for ${id} drifted from LANG_EXT`);
+            assert.strictEqual(LANGUAGES[id].fileExt, languages.extension(id),
+                `fileExt for ${id} drifted from ExerciseLanguages`);
         }
     });
 
-    test('every alias resolves through LANG_ALIAS back to its language', () => {
+    test('every alias resolves through ExerciseLanguages back to its language', () => {
         for (const id of LANG_IDS) {
             for (const alias of LANGUAGES[id].aliases) {
-                assert.strictEqual(LANG_ALIAS[alias], id,
-                    `alias '${alias}' does not map to '${id}' in LANG_ALIAS`);
+                assert.strictEqual(languages.resolve(alias), id,
+                    `alias '${alias}' does not map to '${id}' in ExerciseLanguages`);
             }
         }
     });

@@ -1,10 +1,12 @@
+import { Html } from 'md-artifacts-client-lib-ts/html';
 import { resolveLangId } from '../../services/language-map.service.js';
 import { refusalFor } from '../../services/test-envs/compatibility.helpers.js';
 import { languagesForType } from '../../services/test-envs/env.registry.js';
 import { isMultiFile, PRACTICE_OPTIONS } from '../../types/constants.js';
 import { isLangId } from '../../types/languages.js';
 import type { ChallengePhase, ParsedLeetCode } from '../../types/leetcode.types.js';
-import { escHtml } from '../../utils/html.helpers.js';
+
+const html = new Html();
 
 /**
  * Render the sidebar view's return/close control, plus the running-state countdown.
@@ -40,7 +42,7 @@ export function renderNavHeader(phase: ChallengePhase, remainingLabel = '', unli
 			: '';
 		return [
 			'<div class="nav-header nav-header-right">',
-			`<span id="challengeTimer" class="nav-timer">${escHtml(remainingLabel)}</span>`,
+			`<span id="challengeTimer" class="nav-timer">${html.escape(remainingLabel)}</span>`,
 			noLimitSpan,
 			'<button id="closeBtn" class="nav-close" title="close">&#10005;</button>',
 			'</div>',
@@ -73,16 +75,16 @@ export function renderLanguageRow(p: ParsedLeetCode): string {
 	if (langs.length === 0) {
 		const refusal = refusalHint(p);
 		if (refusal !== null) {
-			return `<div class="hint">${escHtml(refusal)}</div>`;
+			return `<div class="hint">${html.escape(refusal)}</div>`;
 		}
-		return `<div class="hint">No test environment for <code>${escHtml(p.test.type)}</code> in any language this exercise provides.</div>`;
+		return `<div class="hint">No test environment for <code>${html.escape(p.test.type)}</code> in any language this exercise provides.</div>`;
 	}
 	if (langs.length === 1) {
 		return renderLanguageMarker(langs[0]);
 	}
 
 	const options = langs
-		.map(l => `<option value="${escHtml(l)}">${escHtml(l)}</option>`)
+		.map(l => `<option value="${html.escape(l)}">${html.escape(l)}</option>`)
 		.join('');
 
 	return [
@@ -162,7 +164,7 @@ function firstDeclaredLanguage(p: ParsedLeetCode): string | undefined {
  */
 export function renderLanguageMarker(langId: string): string {
 	if (langId === '') { return ''; }
-	return `<input type="hidden" id="langSelector" value="${escHtml(langId)}">`;
+	return `<input type="hidden" id="langSelector" value="${html.escape(langId)}">`;
 }
 
 /**
@@ -184,9 +186,9 @@ export function renderSetups(p: ParsedLeetCode): string {
 	const blocks = p.setups.map(s => {
 		const langId = resolveLangId(s.language);
 		return [
-			`<div class="setup-block" data-language="${escHtml(langId)}">`,
-			`<div class="slabel">${escHtml(langId)}<span class="slabel-hint">starter code</span></div>`,
-			`<pre class="code"><code>${escHtml(s.code)}</code></pre>`,
+			`<div class="setup-block" data-language="${html.escape(langId)}">`,
+			`<div class="slabel">${html.escape(langId)}<span class="slabel-hint">starter code</span></div>`,
+			`<pre class="code"><code>${html.escape(s.code)}</code></pre>`,
 			'</div>',
 		].join('');
 	}).join('\n');
@@ -216,10 +218,10 @@ export function renderPracticeControls(p: ParsedLeetCode): string {
 		const id = `opt_${opt.id}`;
 		return [
 			'<div class="practice-item">',
-			`<input type="checkbox" id="${id}" class="practice-option" value="${escHtml(opt.id)}"${checked}${disabled}>`,
+			`<input type="checkbox" id="${id}" class="practice-option" value="${html.escape(opt.id)}"${checked}${disabled}>`,
 			`<label class="practice-label" for="${id}">`,
-			`<span class="practice-label-text">${escHtml(opt.label)}</span>`,
-			`<span class="practice-hint">${escHtml(opt.hint)}</span>`,
+			`<span class="practice-label-text">${html.escape(opt.label)}</span>`,
+			`<span class="practice-hint">${html.escape(opt.hint)}</span>`,
 			'</label>',
 			'</div>',
 		].join('');
@@ -368,7 +370,7 @@ function renderSolvedControls(p: ParsedLeetCode): string {
 function renderSolvedSummary(p: ParsedLeetCode): string {
 	const timed = p.solutions.find(s => s.duration);
 	const timeLine = timed
-		? `<span class="summary-time">Time: ${escHtml(timed.duration ?? '')}</span>`
+		? `<span class="summary-time">Time: ${html.escape(timed.duration ?? '')}</span>`
 		: '';
 	return [
 		'<div class="solved-summary">',

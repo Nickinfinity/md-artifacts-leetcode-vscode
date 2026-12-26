@@ -7,6 +7,10 @@ settings:
 importers:
 
   .:
+    dependencies:
+      md-artifacts-client-lib-ts:
+        specifier: git+https://github.com/Nickinfinity/md-artifacts-client-lib-ts.git#v0.1.1
+        version: https://codeload.github.com/Nickinfinity/md-artifacts-client-lib-ts/tar.gz/b0fece5bcf1311b958eafadf817a177e59a4c326(typescript@6.0.3)
     devDependencies:
       '@types/mocha':
         specifier: ^10.0.10
@@ -616,6 +620,15 @@ packages:
   make-dir@4.0.0:
     resolution: {integrity: sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw==}
     engines: {node: '>=10'}
+
+  md-artifacts-client-lib-ts@https://codeload.github.com/Nickinfinity/md-artifacts-client-lib-ts/tar.gz/b0fece5bcf1311b958eafadf817a177e59a4c326:
+    resolution: {gitHosted: true, integrity: sha512-kaYfkbhvCGmfqix1wNUqkBh4PiRHIKNiRFe2i/5eZ7lXY25roDW5cqY2mZtHmDtIA6VOWiKRlPg0pQxMzeiO0Q==, tarball: https://codeload.github.com/Nickinfinity/md-artifacts-client-lib-ts/tar.gz/b0fece5bcf1311b958eafadf817a177e59a4c326}
+    version: 0.1.1
+    peerDependencies:
+      typescript: ^6.0.3
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   mimic-function@5.0.1:
     resolution: {integrity: sha512-VP79XUPxV2CigYP3jWwAUFSku2aKqBH7uTAapFWCBqutsbmDo96KY5o8uh6U+/YSIn5OxJnXp73beVkpqMIGhA==}
@@ -1485,6 +1498,10 @@ snapshots:
   make-dir@4.0.0:
     dependencies:
       semver: 7.8.0
+
+  md-artifacts-client-lib-ts@https://codeload.github.com/Nickinfinity/md-artifacts-client-lib-ts/tar.gz/b0fece5bcf1311b958eafadf817a177e59a4c326(typescript@6.0.3):
+    optionalDependencies:
+      typescript: 6.0.3
 
   mimic-function@5.0.1: {}
 

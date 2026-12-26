@@ -1,26 +1,27 @@
 import * as assert from 'node:assert';
-import { safeJsonParse } from '../src/utils/safe-json.js';
+import { SafeJson } from '../src/shared/safe-json.js';
 
 /**
  * Unit tests for the shared guarded-JSON-parse used at every untrusted decode
  * boundary (test fences, meta/attempt comments, sentinel result lines).
  */
-suite('safeJsonParse', () => {
+suite('SafeJson', () => {
+    const json = new SafeJson();
 
     test('parses valid JSON', () => {
-        assert.deepStrictEqual(safeJsonParse('{"index":0,"ms":2}'), { index: 0, ms: 2 });
-        assert.deepStrictEqual(safeJsonParse('[1,2,3]'), [1, 2, 3]);
+        assert.deepStrictEqual(json.parse('{"index":0,"ms":2}'), { index: 0, ms: 2 });
+        assert.deepStrictEqual(json.parse('[1,2,3]'), [1, 2, 3]);
     });
 
     test('returns null for malformed JSON instead of throwing', () => {
-        assert.strictEqual(safeJsonParse('{ truncated'), null);
-        assert.strictEqual(safeJsonParse('not json'), null);
-        assert.strictEqual(safeJsonParse(''), null);
+        assert.strictEqual(json.parse('{ truncated'), null);
+        assert.strictEqual(json.parse('not json'), null);
+        assert.strictEqual(json.parse(''), null);
     });
 
     test('preserves JSON primitives and null', () => {
-        assert.strictEqual(safeJsonParse('42'), 42);
-        assert.strictEqual(safeJsonParse('"hi"'), 'hi');
-        assert.strictEqual(safeJsonParse('null'), null);
+        assert.strictEqual(json.parse('42'), 42);
+        assert.strictEqual(json.parse('"hi"'), 'hi');
+        assert.strictEqual(json.parse('null'), null);
     });
 });

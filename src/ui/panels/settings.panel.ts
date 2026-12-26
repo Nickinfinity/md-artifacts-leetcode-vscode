@@ -1,8 +1,10 @@
 import * as vscode from 'vscode';
-import { getNonce } from '../../utils/helpers.js';
+import { Html } from 'md-artifacts-client-lib-ts/html';
 import { validateObsidianVault } from '../../services/vault.service.js';
 import { refreshVaultContext } from '../../services/context.service.js';
 import { getUseVaultRoot, getVaultPath, setUseVaultRoot, setVaultPath } from '../../services/vault-path.store.js';
+
+const html = new Html();
 
 /**
  * Opens the settings webview panel where the user selects their Obsidian vault
@@ -97,7 +99,7 @@ export function openSettingsPanel(context: vscode.ExtensionContext): void {
  * panel.webview.html = getWebviewContent(panel.webview, ctx.extensionUri);
  */
 function getWebviewContent(webview: vscode.Webview, extensionUri: vscode.Uri): string {
-	const nonce = getNonce();
+	const nonce = html.nonce();
 	const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'src', 'ui', 'styles.css'));
 
 	return `<!DOCTYPE html>

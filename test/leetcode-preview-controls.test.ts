@@ -304,7 +304,7 @@ suite('leetcodePreview.controls', () => {
                 solutions:    [],
             });
             const html = renderLanguageRow(p);
-            // The sentence goes through `escHtml` on its way into the webview
+            // The sentence goes through `Html.escape` on its way into the webview
             // (C12) — `'` becomes `&#39;`, so the raw-quoted form never appears.
             assert.ok(html.includes('function artifacts cannot run &#39;class&#39; in java'), html);
             assert.ok(!html.includes("cannot run 'class'"), 'must not carry an unescaped quote: ' + html);
