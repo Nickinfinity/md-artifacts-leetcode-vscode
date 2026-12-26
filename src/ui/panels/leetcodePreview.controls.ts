@@ -238,39 +238,12 @@ export function renderPracticeControls(p: ParsedLeetCode): string {
 }
 
 /**
- * Render the action row: Run Tests, Solve It, Submit.
- *
- * Run Tests starts `disabled` — it grades the live attempt buffer, which does
- * not exist until Solve It has opened one. The webview re-enables it on the
- * `challengeState` message.
- *
- * @param p - Parsed LeetCode artifact.
- * @returns HTML for the button row.
- *
- * @example
- * renderActions(parsed); // → '<div class="actions">…</div>'
- */
-export function renderActions(p: ParsedLeetCode): string {
-	const runnable = availableLanguages(p).length > 0;
-	const solveAttrs = runnable ? '' : ' disabled';
-	return [
-		'<div class="actions">',
-		'<button id="runTestsBtn" class="btn btn-secondary" disabled>Run Tests</button>',
-		`<button id="solveBtn"  class="btn btn-insert"${solveAttrs}>Solve It</button>`,
-		`<button id="submitBtn" class="btn btn-secondary"${solveAttrs}>Submit</button>`,
-		'</div>',
-	].join('');
-}
-
-/**
  * Render the state-gated challenge controls: language selector, practice
  * settings, and the action buttons appropriate to `state`.
  *
- * Supersedes always rendering `renderActions` + `renderPracticeControls`
- * together — the panel now shows exactly the controls that make sense for the
- * current lifecycle phase, so a solver never sees a Submit button before
- * Solve It has opened an attempt, nor practice-mode checkboxes once the clock
- * is already running.
+ * Shows exactly the controls that make sense for the current lifecycle phase,
+ * so a solver never sees a Submit button before Solve It has opened an
+ * attempt, nor practice-mode checkboxes once the clock is already running.
  *
  * | Phase | Visible | Hidden |
  * |---|---|---|

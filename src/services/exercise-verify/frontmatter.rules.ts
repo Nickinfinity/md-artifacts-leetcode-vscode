@@ -119,10 +119,9 @@ function checkFrontmatterOrder(md: string): string | null {
  * Rules 0-2 each answer "is this key spelled/placed correctly?"; none of them
  * answer "is this actually declaring itself a leetcode artifact at all?".
  * `artifactType: recipe` and a file with neither `type:` nor `artifactType:`
- * both verified green before this rule existed — the exact failure mode of a
- * migrator (T1.13) that strips `type:` and forgets to write `artifactType:`,
- * and invisible to a vault sweep that filters candidates on that very key
- * (§J). This is the belt that makes that failure loud instead of silent.
+ * both verified green before this rule existed, and stayed invisible to a
+ * vault sweep that filters candidates on that very key (§J). This is the belt
+ * that makes that failure loud instead of silent.
  *
  * Reuses `TOP_LEVEL_KEY_VALUE_RE` (Rule 1's regex, not a new one) over
  * `fmRaw` only — `splitFrontmatter` already excludes the body, so an

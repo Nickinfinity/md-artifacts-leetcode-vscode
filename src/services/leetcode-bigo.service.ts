@@ -129,6 +129,3 @@ function downgrade(confidence: BigOConfidence): BigOConfidence {
 function toSupportedLang(langId: string): SupportedLang | null {
 	return isLangId(langId) ? langId : null;
 }
-
-// Re-exported so callers that only need the scan shape don't reach into helpers.
-export type { LoopScanResult } from './leetcode-bigo.helpers.js';

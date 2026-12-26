@@ -359,9 +359,6 @@ export const LEETCODE_DIR = 'LeetCode';
 /** Status-bar refresh cadence for the challenge timer, in milliseconds. */
 export const TICK_MS = 1000;
 
-/** Settings namespace retained only for one-time migration of the legacy synced value. */
-export const CONFIG_NS = 'mdLeetcodeTrainer';
-
 /** `globalState` key holding the vault path. Machine-local — never registered for Settings Sync. */
 export const VAULT_PATH_KEY = 'vaultPath';
 

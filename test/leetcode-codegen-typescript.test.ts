@@ -1,14 +1,13 @@
 import * as assert from 'node:assert';
 import {
     generateBoilerplate,
-    generateTestHarness,
 } from '../src/services/leetcode-codegen.service.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
 import { SOLUTION_MARKER } from '../src/types/constants.js';
 import type { ParsedLeetCode } from '../src/types/leetcode.types.js';
 
 /**
- * TypeScript codegen row (T3) — replaces the T1 `tsBoilerplate`/`tsHarness`
+ * TypeScript codegen row (T3) — replaces the T1 `tsBoilerplate`
  * stubs. Byte-exact golden-style asserts for this language live here, never
  * in the shared `leetcode-codegen-golden.test.ts` file.
  */
@@ -68,23 +67,5 @@ suite('leetcode-codegen — TypeScript', () => {
     test('boilerplate is byte-identical', () => {
         assert.strictEqual(generateBoilerplate(fixture(), 'typescript'),
             'const readline = require(\'readline\');\nconst rl = readline.createInterface({ input: process.stdin });\n\nfunction twoSum(nums: number[], target: number): number[] {\n\t<<SOLUTION>>\n}\n\nconst lines: string[] = [];\nrl.on(\'line\', (l: string) => lines.push(l));\nrl.on(\'close\', () => {\n\tconst result = twoSum(nums, target);\n\tprocess.stdout.write(String(result));\n});\n');
-    });
-
-    // ── Harness ───────────────────────────────────────────────────────────────
-
-    test('one assert.deepStrictEqual per test case', () => {
-        const out = generateTestHarness(fixture(), 'typescript');
-        const asserts = out.match(/assert\.deepStrictEqual/g) ?? [];
-        assert.strictEqual(asserts.length, 2);
-    });
-
-    test('harness is byte-identical', () => {
-        assert.strictEqual(generateTestHarness(fixture(), 'typescript'),
-            'const assert = require(\'assert\');\nassert.deepStrictEqual(twoSum([2, 7], 9), [0, 1]);\nassert.deepStrictEqual(twoSum([3, 2, 4], 6), [1, 2]);\n');
-    });
-
-    test('empty tests array still produces the assert-require-only harness', () => {
-        assert.strictEqual(generateTestHarness(fixture({ tests: [] }), 'typescript'),
-            'const assert = require(\'assert\');\n');
     });
 });

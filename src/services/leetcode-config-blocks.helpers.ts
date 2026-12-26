@@ -75,14 +75,10 @@ const DUPLICATE_KEY_WINNER = new Map<string, 'first' | 'last'>([
  * frontmatter copy of it must fail `verifyExercise` the same way, and the
  * near-miss key warner must recognise it rather than reading it as a typo.
  *
- * `packages` replaced `services` here in wave 3.A, once `packages-parser
- * .helpers.ts` (T3.1) existed to parse it. The two spellings were deliberately
- * out of step until then: the migration renamed the block on disk in T1.13,
- * and swapping this entry before a parser existed would have made the migrator
- * stop recognising the very key it had just written. With the parser landed,
- * the divergence inverts — leaving `services` here makes the near-miss warner
- * call the four migrated vault artifacts' own `packages:` block an unknown key
- * and suggest they rename it back. See `ARTIFACT_LEETCODE_FILE_FORMAT.md` §9.3.
+ * `packages` replaced `services` here once `packages-parser.helpers.ts` could
+ * parse it. With `services` in its place, the near-miss warner would call an
+ * artifact's own `packages:` block an unknown key. See
+ * `ARTIFACT_LEETCODE_FILE_FORMAT.md` §9.3.
  */
 export const BODY_SET_KEYS: ReadonlySet<string> = new Set([
 	'function', 'functions', 'params', 'returns', 'test', 'practice', 'libs', 'checks', 'packages',
@@ -104,11 +100,7 @@ export const BODY_SET_KEYS: ReadonlySet<string> = new Set([
  *
  * **`type` is deliberately not a member of this set any more.** D11 is a hard
  * cut: a bare `type:` is what `verifyExercise` fails by name, not a second
- * spelling this set quietly keeps accepting. `type` stays *parseable* —
- * `isLeetCodeArtifact` (`artifact-migrator.helpers.ts`) still finds it by a raw
- * regex over frontmatter text, which is how the migrator locates what to
- * rewrite — but that lookup does not go through this set, so removing `type`
- * here cannot break it.
+ * spelling this set quietly keeps accepting.
  *
  * These must never be declared in a config fence. `parseLeetCode` reads the
  * merged text and `applyScalar` is last-wins, so a fence would win — while

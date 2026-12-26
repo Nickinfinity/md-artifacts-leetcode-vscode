@@ -358,7 +358,7 @@ export interface FileSpec {
 /**
  * Per-language dependency lists from `libs:`, keyed by canonical `languageId`.
  *
- * Every entry must pass `validateLibNames` before it reaches an install
+ * Every entry must pass `parseSpec` before it reaches an install
  * subprocess — the shared install cache is a performance layer, never an
  * allowlist bypass.
  */

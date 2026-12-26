@@ -1,6 +1,5 @@
 import * as assert from 'node:assert';
 import {
-    extForFenceLang,
     extForLang,
     resolveLangId,
 } from '../src/services/language-map.service.js';
@@ -53,16 +52,6 @@ suite('language-map', () => {
         test('unsafe ids fall back to txt', () => {
             assert.strictEqual(extForLang('c#'), 'txt');
             assert.strictEqual(extForLang('objective c'), 'txt');
-        });
-    });
-
-    suite('extForFenceLang', () => {
-
-        test('composes alias resolution with extension lookup', () => {
-            assert.strictEqual(extForFenceLang('JavaScript'), 'js');
-            assert.strictEqual(extForFenceLang('py'), 'py');
-            assert.strictEqual(extForFenceLang('c#'), 'cs');
-            assert.strictEqual(extForFenceLang('bash'), 'sh');
         });
     });
 

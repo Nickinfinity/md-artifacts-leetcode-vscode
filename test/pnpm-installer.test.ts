@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { ensureLibEnv, libEnvDir } from '../src/services/libs/lib-cache.service.js';
 import { pnpmInstaller } from '../src/services/libs/pnpm.installer.js';
-import { packageNameOf } from '../src/services/libs/lib-spec.helpers.js';
+import { parsePnpmSpec } from '../src/services/libs/lib-spec.helpers.js';
 
 /**
  * The pnpm arm of the library cache: pnpm's argv, and the warm probe that
@@ -58,7 +58,9 @@ suite('pnpm installer', () => {
 				fs.mkdirSync(path.join(cwd, 'node_modules'), { recursive: true });
 				const specs = args.filter(a => !a.startsWith('-') && a !== 'add' && a !== cwd);
 				for (const spec of specs) {
-					const name = packageNameOf(spec);
+					const parsed = parsePnpmSpec(spec);
+					assert.ok(parsed.ok);
+					const { name } = parsed.spec;
 					const pkgDir = path.join(cwd, 'node_modules', name);
 					fs.mkdirSync(pkgDir, { recursive: true });
 					// `package.json`, not just the directory. The warm probe asks whether

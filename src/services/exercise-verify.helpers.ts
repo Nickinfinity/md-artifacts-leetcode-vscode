@@ -57,8 +57,7 @@ export interface ExpectedMismatch {
  *    must be *declared*, not merely absent-of-a-stale-spelling: neither key
  *    present, or `artifactType:` present with any other value (including
  *    empty), fails here by name. Closes the hole Rules 0-2 leave open — a
- *    migrator that strips `type:` and forgets to write `artifactType:` used
- *    to verify green.
+ *    note with neither key used to verify green.
  * 4. Leetcode-type dispatch — `parsed.leetcodeType` (the axis declared in
  *    `src/types/leetcode-type.ts`) selects a `VerifyRule` from `VERIFY_RULES`
  *    (`./exercise-verify/rules.registry.js`), a `Record<LeetcodeTypeId,

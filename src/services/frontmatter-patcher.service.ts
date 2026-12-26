@@ -124,8 +124,7 @@ export function patchFrontmatterField(content: string, field: string, value: str
 	// The file's own newline, not an assumed `\n`. A CRLF artifact previously
 	// round-tripped untouched because nothing matched; now that both paths
 	// write, an assumed LF leaves the rewritten line as the only LF line in a
-	// CRLF file. `artifact-migrator.helpers.ts` already promises a CRLF file
-	// round-trips unchanged — this is the half that has to keep that promise.
+	// CRLF file. A CRLF file must stay CRLF throughout.
 	const eol = openMatch[0].endsWith('\r\n') ? '\r\n' : '\n';
 
 	let newFmBody: string;

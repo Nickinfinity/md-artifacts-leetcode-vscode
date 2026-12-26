@@ -57,18 +57,6 @@ export interface RenderSpec {
 }
 
 /**
- * Command that runs the generated driver, with the run directory as `cwd`.
- *
- * @returns Fixed literal command — no user data is interpolated into it.
- *
- * @example
- * renderRunnerCommand(); // → 'node leet-render-runner.js'
- */
-export function renderRunnerCommand(): string {
-	return `node ${RENDER_RUNNER}`;
-}
-
-/**
  * Generate the driver that bundles a component with esbuild, mounts it in
  * jsdom, and drives one case per sentinel line.
  *

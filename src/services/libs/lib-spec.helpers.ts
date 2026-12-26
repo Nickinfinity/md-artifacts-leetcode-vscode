@@ -1,5 +1,5 @@
 import type {
-	CargoLibSpec, LibEcosystem, LibSpecParse, MavenLibSpec, PnpmLibSpec, ParsedLibSpec, PipLibSpec,
+	CargoLibSpec, LibEcosystem, LibSpecParse, MavenLibSpec, PnpmLibSpec, PipLibSpec,
 } from './lib-ecosystem.js';
 
 /**
@@ -250,59 +250,3 @@ const PARSERS: Record<LibEcosystem, (raw: string) => LibSpecParse> = {
 export function parseSpec(ecosystem: LibEcosystem, raw: string): LibSpecParse {
 	return PARSERS[ecosystem](raw);
 }
-
-/**
- * Result of validating a list of npm names against the allowlist.
- *
- * Discriminated on `ok` so a caller can narrow without an extra null check:
- * `ok: true` carries nothing else to check, `ok: false` carries exactly the
- * rejected entries so a warning can name them.
- */
-export type LibNameValidation =
-	| { readonly ok: true }
-	| { readonly ok: false; readonly invalid: readonly string[] };
-
-/**
- * Validates a list of npm library names before they reach an install
- * subprocess.
- *
- * A thin list-shaped wrapper over {@link parsePnpmSpec} — the grammar lives
- * there, so the parser and this validator can never disagree about what an
- * installable name is.
- *
- * @param names - Raw library names as written in `libs:`.
- * @returns `{ ok: true }` when every name matches the allowlist, otherwise
- *   `{ ok: false, invalid }` naming every entry that did not.
- *
- * @example
- * validateLibNames(['lodash', '@types/node@^20']); // → { ok: true }
- * validateLibNames(['lodash@4', '--target=/etc']);
- * // → { ok: false, invalid: ['--target=/etc'] }
- */
-export function validateLibNames(names: readonly string[]): LibNameValidation {
-	const invalid = names.filter(name => !parsePnpmSpec(name).ok);
-	return invalid.length === 0 ? { ok: true } : { ok: false, invalid };
-}
-
-/**
- * The bare package name of an npm spec, with any `@version` range removed.
- *
- * The result names a directory inside a cache's `node_modules`, so callers must
- * have passed it through {@link validateLibNames} first — that is what keeps a
- * `..` segment out of the join.
- *
- * @param spec - One library spec as written in `libs:`.
- * @returns The package name alone.
- *
- * @example
- * packageNameOf('react@^19.0.0');   // → 'react'
- * packageNameOf('@types/node@^20'); // → '@types/node'
- * packageNameOf('@types/node');     // → '@types/node'
- */
-export function packageNameOf(spec: string): string {
-	const at = spec.lastIndexOf('@');
-	return at > 0 ? spec.slice(0, at) : spec;
-}
-
-/** Re-exported so a caller can name the union without a second import. */
-export type { ParsedLibSpec };

@@ -1,14 +1,12 @@
 import * as vscode from 'vscode';
 import * as fs from 'node:fs/promises';
 import { activeChallenge, type ChallengeSession, claimSubmission, endChallenge, releaseSubmission } from '../services/leetcode-challenge.service.js';
-import { buildExecutable, escapeRe } from '../services/leetcode-candidate.helpers.js';
+import { buildExecutable } from '../services/leetcode-candidate.helpers.js';
 import { projectGradeRefusal } from './leetcode-run.helpers.js';
 import {
 	finishChallenge,
-	postChallengeState,
 	postResults,
 	postResultsHtml,
-	postViewState,
 	readArtifactContent,
 } from './leetcode-run.finish.js';
 import { closeExerciseEditor, deleteExerciseFile } from '../services/exercise-file.service.js';
@@ -21,11 +19,9 @@ import {
 	submitSuite,
 	tagSuiteKinds,
 } from '../services/leetcode-suite.helpers.js';
-import { patchFrontmatterField } from '../services/frontmatter-patcher.service.js';
 import { resolveLangId } from '../services/language-map.service.js';
 import { functionNameFor } from '../services/leetcode-parser.service.js';
 import { estimateBigO } from '../services/leetcode-bigo.service.js';
-import { appendAttempt } from '../services/attempts-writer.service.js';
 import { isBatchEnv, testEnvFor } from '../services/test-envs/env.registry.js';
 import { entryFileFor } from '../services/test-envs/program/make-program-env.js';
 import { isProgramSuite, programLanguageOf, runProgramSuite } from '../services/test-envs/program/program.runner.js';
@@ -33,13 +29,12 @@ import { resolveContained } from '../services/test-envs/project/files.writer.js'
 import type { TestEnv } from '../services/test-envs/env.types.js';
 import {
 	renderBigOEstimateHtml,
-	renderLeetCodePreviewHtml,
 	renderProjectResultsHtml,
 	renderTestResultsHtml,
 } from '../ui/panels/leetcodePreview.panel.js';
-import { FENCE, isMultiFile } from '../types/constants.js';
+import { isMultiFile } from '../types/constants.js';
 import { isLangId, LANGUAGES, type LanguageConfig } from '../types/languages.js';
-import type { AttemptEntry, BigOEstimate, ChallengePhase, LeetCodeStatus, ProjectCheckOutcome, TestResult } from '../types/leetcode.types.js';
+import type { ProjectCheckOutcome, TestResult } from '../types/leetcode.types.js';
 import type { PanelCtx } from '../ui/views/leetcodeView.provider.js';
 
 /**

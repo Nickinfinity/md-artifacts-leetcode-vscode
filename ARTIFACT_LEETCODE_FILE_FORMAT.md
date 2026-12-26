@@ -115,9 +115,8 @@ regex, not its position — a section may be absent, and the extension appends
 
 **Config-fence placement is convention only — the parser is
 order-independent** and reads every ` ```yaml leetcode ` fence wherever it
-sits. The placement above is what the migrator writes and what a reader
-expects; a hand-edited file that puts a fence elsewhere still parses
-identically. See §2.5.
+sits. The placement above is what a reader expects; a hand-edited file that
+puts a fence elsewhere still parses identically. See §2.5.
 
 > The `practice:` block above is **illustrative, not a template**. A fence is
 > written only for a key the file actually declares — most artifacts carry no
@@ -239,11 +238,9 @@ a single empty `call` suite. `project` and `service` are accepted **only** as
 derivation inputs and **only** when `leetcodeType` is absent; they are not
 leetcode-type ids and never appear on disk as one.
 
-**Both spellings are findable, and that is not a contradiction.**
-`isLeetCodeArtifact` (the migrator's "is this file mine to rewrite?") accepts
-`type: leetcode` **and** `artifactType: leetcode`; `verifyExercise` ("is this
-file conformant?") requires the new one. Collapsing the two would leave the
-migrator unable to find the files it exists to fix.
+**The old spelling is refused, never rewritten.** `verifyExercise` requires
+`artifactType: leetcode`. A file with only `type: leetcode` fails by name, and no
+tool here converts it.
 
 **An artifact declaring both keys with the same value passes**, and it passes
 because both rules are narrow by construction. `frontmatter.rules.ts` Rule 1
@@ -587,8 +584,7 @@ section all yield `[]` — the parser never throws.
 **Two spellings are accepted, ` ```yaml ` and ` ```json `.** The info-string
 says which grammar the body is written in, so this is not a dual read of one
 thing — it is two notations for the same case list, each parsed by exactly one
-parser. `yaml` is the preferred form and what the migrator writes; `json`
-remains valid indefinitely.
+parser. `yaml` is the preferred form; `json` remains valid indefinitely.
 
 ~~~md
 ## Tests
@@ -628,12 +624,10 @@ A key must be followed by whitespace or end-of-line, so `1:1` and
 **Not supported, by design** — each is a parser-complexity or ambiguity risk
 with no use in case data: anchors and aliases (`&`/`*`), explicit tags (`!!str`),
 multiple documents (`---`), block scalars (`|`, `>`), complex keys, merge keys.
-Use flow style (`[a, b]`, `{k: v}`) for nested collections; the migrator does.
+Use flow style (`[a, b]`, `{k: v}`) for nested collections.
 
 **Writing it by hand:** if a string could be read as a number, a boolean, `null`,
-or contains `,` `:` `#` `[` `]` `{` `}`, quote it. The migrator quotes
-automatically, and `emit → parse` is verified to be the identity on every value
-JSON can express.
+or contains `,` `:` `#` `[` `]` `{` `}`, quote it.
 
 - `## Tests` — the **public** suite: shown in the panel, run by **Run Tests**.
 - `## Final Tests` — the **hidden** grading suite, appended by **Submit**. Counts
@@ -961,10 +955,6 @@ in full: nothing in the extension creates, rewrites, reorders or deletes one.
 The only body writes it makes are `# Attempts` and the solved `<!-- meta: … -->`
 comment, and its only frontmatter write is `status:` — so a config fence, and
 the placement the author chose for it, survives every Submit untouched.
-
-The **migrator** (`scripts/migrate-artifact-format.mjs`) is the one tool that
-writes config fences, and it is a one-time author-side v1 → v2 transform run
-explicitly from the CLI, not part of the extension.
 
 ---
 

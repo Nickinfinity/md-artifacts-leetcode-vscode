@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { CONFIG_NS, USE_VAULT_ROOT_KEY, VAULT_PATH_KEY } from '../types/constants.js';
+import { USE_VAULT_ROOT_KEY, VAULT_PATH_KEY } from '../types/constants.js';
 import { exercisesSubdir } from './vault.helpers.js';
 
 /**
@@ -89,35 +89,4 @@ export async function setUseVaultRoot(
  */
 export function getExercisesSubdir(context: vscode.ExtensionContext): string {
 	return exercisesSubdir(getUseVaultRoot(context));
-}
-
-/**
- * One-time migration: if the legacy synced setting
- * `mdLeetcodeTrainer.vaultPath` still holds a value and `globalState`
- * has none, copy it into `globalState` and then clear the synced setting so
- * the (possibly wrong-OS) path stops propagating via Settings Sync.
- *
- * Safe to call on every activation — it is a no-op once migrated.
- *
- * @param context - Extension context owning the per-machine `globalState`.
- * @returns Resolves once any pending migration has completed.
- *
- * @example
- * await migrateLegacyVaultPath(context);
- */
-export async function migrateLegacyVaultPath(
-	context: vscode.ExtensionContext,
-): Promise<void> {
-	const config = vscode.workspace.getConfiguration(CONFIG_NS);
-	const legacy = config.get<string>('vaultPath', '').trim();
-
-	if (legacy && !context.globalState.get<string>(VAULT_PATH_KEY)) {
-		await context.globalState.update(VAULT_PATH_KEY, legacy);
-	}
-
-	// Always clear the synced setting once globalState owns the value, so a
-	// stale cross-OS path can never sync back in.
-	if (config.get<string>('vaultPath', '')) {
-		await config.update('vaultPath', undefined, vscode.ConfigurationTarget.Global);
-	}
 }

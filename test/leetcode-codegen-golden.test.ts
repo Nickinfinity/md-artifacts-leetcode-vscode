@@ -1,7 +1,6 @@
 import * as assert from 'node:assert';
 import {
     generateBoilerplate,
-    generateTestHarness,
 } from '../src/services/leetcode-codegen.service.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
 import type { ParsedLeetCode } from '../src/types/leetcode.types.js';
@@ -70,44 +69,5 @@ suite('leetcode-codegen golden', () => {
     // assertion's intent rather than relaxing the golden net.
     test('an unsupported language yields empty boilerplate', () => {
         assert.strictEqual(generateBoilerplate(fixture(), 'ruby'), '');
-    });
-
-    // ── Harness ───────────────────────────────────────────────────────────────
-
-    test('java harness is byte-identical', () => {
-        assert.strictEqual(generateTestHarness(fixture(), 'java'),
-            'class Main {\n\tpublic static void main(String[] args) {\n\t\ttwoSum(new int[]{2, 7}, 9);\n\t\ttwoSum(new int[]{3, 2, 4}, 6);\n\t}\n}\n');
-    });
-
-    test('python harness is byte-identical', () => {
-        assert.strictEqual(generateTestHarness(fixture(), 'python'),
-            'assert twoSum([2, 7], 9) == [0, 1]\nassert twoSum([3, 2, 4], 6) == [1, 2]\n');
-    });
-
-    test('javascript harness is byte-identical', () => {
-        assert.strictEqual(generateTestHarness(fixture(), 'javascript'),
-            'const assert = require(\'assert\');\nassert.deepStrictEqual(twoSum([2, 7], 9), [0, 1]);\nassert.deepStrictEqual(twoSum([3, 2, 4], 6), [1, 2]);\n');
-    });
-
-    // ── Empty-suite harness (per-language minimal shapes) ─────────────────────
-
-    test('java empty harness keeps the class+main skeleton', () => {
-        assert.strictEqual(generateTestHarness(fixture({ tests: [] }), 'java'),
-            'class Main {\n\tpublic static void main(String[] args) {\n\t}\n}\n');
-    });
-
-    test('python empty harness is the no-cases comment', () => {
-        assert.strictEqual(generateTestHarness(fixture({ tests: [] }), 'python'),
-            '# no test cases\n');
-    });
-
-    test('javascript empty harness keeps only the assert require', () => {
-        assert.strictEqual(generateTestHarness(fixture({ tests: [] }), 'javascript'),
-            'const assert = require(\'assert\');\n');
-    });
-
-    // See the boilerplate counterpart above for why this is `ruby` and not `rust`.
-    test('an unsupported language yields empty harness', () => {
-        assert.strictEqual(generateTestHarness(fixture(), 'ruby'), '');
     });
 });

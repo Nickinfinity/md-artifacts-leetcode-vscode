@@ -3,7 +3,7 @@ import { registerOpenSettingsCommand } from './commands/openSettings.command.js'
 import { registerCreateExerciseCommand } from './commands/createExercise.command.js';
 import { endChallenge } from './services/leetcode-challenge.service.js';
 import { refreshVaultContext } from './services/context.service.js';
-import { getVaultPath, migrateLegacyVaultPath } from './services/vault-path.store.js';
+import { getVaultPath } from './services/vault-path.store.js';
 import { END_CHALLENGE_COMMAND } from './types/constants.js';
 import { LeetCodeViewProvider } from './ui/views/leetcodeView.provider.js';
 
@@ -13,7 +13,7 @@ import { LeetCodeViewProvider } from './ui/views/leetcodeView.provider.js';
  * Registers the settings command, the sidebar `md-leetcode.view`
  * webview view, and the single `md-leetcode.open` command that drives
  * it, refreshes the `vaultConfigured` context key, auto-opens settings on
- * first use, and watches for configuration changes.
+ * first use.
  *
  * @param context - Extension context provided by VS Code.
  *
@@ -36,9 +36,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		}),
 		vscode.commands.registerCommand(END_CHALLENGE_COMMAND, () => endChallenge()),
 	);
-
-	// Move any legacy synced path into per-machine storage before reading it.
-	await migrateLegacyVaultPath(context);
 
 	// Await so the context key is set before the user can interact with menus.
 	await refreshVaultContext(context);

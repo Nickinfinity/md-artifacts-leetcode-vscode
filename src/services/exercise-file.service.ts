@@ -3,8 +3,6 @@ import { ATTEMPTS_DIR } from '../types/constants.js';
 import type { ParsedLeetCode } from '../types/leetcode.types.js';
 import { exerciseFileName, resolveStarterCode } from './exercise-file.helpers.js';
 
-export { exerciseFileName, resolveStarterCode, slugify } from './exercise-file.helpers.js';
-
 /**
  * Absolute URI of the temp exercise file for a given problem + language.
  *

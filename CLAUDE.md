@@ -182,7 +182,7 @@ concern, not impurity); `*.helpers.ts` = its pure-function sibling.
 ### Entry point
 
 [src/extension.ts](src/extension.ts) — `activate()` registers `md-leetcode.settings`,
-`.create`, `.open`, `.endChallenge`, runs `migrateLegacyVaultPath()`, then awaits
+`.create`, `.open`, `.endChallenge`, then awaits
 `refreshVaultContext(context)` so menus reflect vault state before the first interaction,
 and auto-opens Settings when no vault path is stored. There is **no**
 `onDidChangeConfiguration` listener — the vault path is not configuration; the settings
@@ -200,12 +200,10 @@ clock ends the run and restores the editor settings.
   `setKeysForSync` is **never** called — a synced absolute path caused `ENOENT` across
   macOS/Linux, and the boolean stays unsynced beside it for consistency.
 - [vault-path.store.ts](src/services/vault-path.store.ts) — `getVaultPath()` / `setVaultPath()`
-  / `getUseVaultRoot()` / `setUseVaultRoot()` / `migrateLegacyVaultPath()` (one-time: copies any
-  legacy synced `mdLeetcodeTrainer.vaultPath` into `globalState`, then clears the synced
-  setting). The `mdLeetcodeTrainer.*` configuration contribution is gone from
-  `package.json`. `getExercisesSubdir(context)` also lives here — the thin, `vscode`-coupled
-  wrapper both `refreshVaultContext` and the picker call to resolve where exercises live,
-  never re-hardcoding `'LeetCode'`.
+  / `getUseVaultRoot()` / `setUseVaultRoot()`. There is no `mdLeetcodeTrainer.*` setting.
+  `getExercisesSubdir(context)` also lives here — the thin, `vscode`-coupled wrapper both
+  `refreshVaultContext` and the picker call to resolve where exercises live, never re-hardcoding
+  `'LeetCode'`.
 - [vault.helpers.ts](src/services/vault.helpers.ts) — pure `exercisesSubdir(useVaultRoot)`:
   `false` → `LEETCODE_DIR`, `true` → `''` (vault root, no subfolder). The one unit-tested
   authority `getExercisesSubdir` wraps.
@@ -453,7 +451,7 @@ folder) are gone.
 1. a `LANGUAGES` entry (`src/types/languages.ts`) — including its `ecosystem`, which is what
    `libs:` resolves through,
 2. a `TYPE_SYNTAX` row (type mapping),
-3. a `LANG_CODEGEN` row (boilerplate + harness — the template itself lives in its own file
+3. a `LANG_CODEGEN` row (boilerplate — the template itself lives in its own file
    under [src/services/codegen/](src/services/codegen/), e.g. `rust.codegen.ts`,
    `typescript.codegen.ts`, imported into the row, never inlined),
 4. a `makeFunctionEnv(spec)` env (`test-envs/function/`).

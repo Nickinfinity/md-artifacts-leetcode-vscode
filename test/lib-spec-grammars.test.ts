@@ -199,10 +199,15 @@ suite('lib-spec grammars', () => {
 		/** The one guard a leading-character anchor cannot express. */
 		test('refuses `..` anywhere', () => {
 			for (const ecosystem of ecosystems) {
+				refusalOf(ecosystem, 'a/..');
 				refusalOf(ecosystem, '../../etc/passwd');
 				refusalOf(ecosystem, 'a/../../etc');
 				refusalOf(ecosystem, 'a:b:..');
 			}
+		});
+
+		test('refuses an absolute path', () => {
+			for (const ecosystem of ecosystems) { refusalOf(ecosystem, '/etc/passwd'); }
 		});
 
 		test('refuses flag-shaped specs', () => {

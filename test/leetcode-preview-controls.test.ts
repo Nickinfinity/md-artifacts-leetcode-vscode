@@ -1,7 +1,6 @@
 import * as assert from 'node:assert';
 import {
     availableLanguages,
-    renderActions,
     renderControls,
     renderLanguageRow,
     renderNavHeader,
@@ -440,36 +439,6 @@ suite('leetcodePreview.controls', () => {
         test('locked config explains itself to the user', () => {
             const p = fixture({ practice: { options: [], timeLimitMinutes: 0, locked: true } });
             assert.ok(/fixes its practice settings/i.test(renderPracticeControls(p)));
-        });
-    });
-
-    // ── renderActions ─────────────────────────────────────────────────────────
-
-    suite('renderActions', () => {
-
-        test('exposes all three buttons', () => {
-            const html = renderActions(fixture());
-            assert.ok(html.includes('id="runTestsBtn"'));
-            assert.ok(html.includes('id="solveBtn"'));
-            assert.ok(html.includes('id="submitBtn"'));
-            assert.ok(html.includes('Run Tests'));
-            assert.ok(html.includes('Solve It'));
-        });
-
-        test('Run Tests starts disabled — there is no attempt buffer to grade yet', () => {
-            assert.ok(/id="runTestsBtn"[^>]*disabled/.test(renderActions(fixture())));
-        });
-
-        test('Solve It and Submit are enabled when a language is runnable', () => {
-            const html = renderActions(fixture());
-            assert.ok(!/id="solveBtn"[^>]*disabled/.test(html));
-            assert.ok(!/id="submitBtn"[^>]*disabled/.test(html));
-        });
-
-        test('every button is disabled when no language has an environment', () => {
-            const html = renderActions(fixture({ test: { type: 'class', timeoutMs: 5000 } }));
-            assert.ok(/id="solveBtn"[^>]*disabled/.test(html));
-            assert.ok(/id="submitBtn"[^>]*disabled/.test(html));
         });
     });
 

@@ -364,7 +364,7 @@ function emitFlow(value: unknown): string {
 }
 
 /**
- * Renders a `TestCase[]` as the block-sequence YAML the migrator writes.
+ * Renders a `TestCase[]` as block-sequence YAML.
  *
  * Each case is one `- ` entry; `input`'s members become indented keys so the
  * per-parameter values line up, and everything below that is flow style — the

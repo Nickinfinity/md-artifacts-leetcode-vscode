@@ -1,12 +1,11 @@
 import { SOLUTION_MARKER } from '../types/constants.js';
 import { isLangId, type LangId } from '../types/languages.js';
 import type { ParsedLeetCode } from '../types/leetcode.types.js';
-import { javaBoilerplate, javaHarness, javaProgramBoilerplate } from './codegen/java.codegen.js';
-import { jsBoilerplate, jsHarness, jsProgramBoilerplate } from './codegen/javascript.codegen.js';
-import { pythonBoilerplate, pythonHarness, pythonProgramBoilerplate } from './codegen/python.codegen.js';
-import { rustBoilerplate, rustHarness, rustProgramBoilerplate } from './codegen/rust.codegen.js';
-import { tsBoilerplate, tsHarness, tsProgramBoilerplate } from './codegen/typescript.codegen.js';
-import type { ProgramConfig } from './program-config.helpers.js';
+import { javaBoilerplate } from './codegen/java.codegen.js';
+import { jsBoilerplate } from './codegen/javascript.codegen.js';
+import { pythonBoilerplate } from './codegen/python.codegen.js';
+import { rustBoilerplate } from './codegen/rust.codegen.js';
+import { tsBoilerplate } from './codegen/typescript.codegen.js';
 
 /** Primitive → language-native lookup. */
 const PRIMITIVES: Record<string, Record<string, string>> = {
@@ -117,66 +116,23 @@ export function generateBoilerplate(parsed: ParsedLeetCode, language: string): s
 }
 
 /**
- * Generates a per-language assert-based test harness from the parsed test
- * cases.
- *
- * Stub — throws until implemented.
- *
- * @param parsed   - Parsed LeetCode artifact (tests + signature).
- * @param language - Target language id.
- * @returns Harness source ready to be appended to the candidate solution.
- *
- * @example
- * generateTestHarness(parsed, 'python');
- */
-export function generateTestHarness(parsed: ParsedLeetCode, language: string): string {
-	return isLangId(language) ? LANG_CODEGEN[language].harness(parsed) : '';
-}
-
-/**
  * Per-runnable-language code generators, keyed by `LangId`. Adding a runnable
  * language is one entry here (plus a `TYPE_SYNTAX` row) rather than a new branch
  * in every `if (lang === …)` cascade. Presence in this map is exactly what makes
- * `generateBoilerplate` / `generateTestHarness` / `generateProgramBoilerplate`
- * emit for a language.
+ * `generateBoilerplate` emit for a language.
  */
 interface LangCodegen {
 	/** Runnable stdin/stdout wrapper carrying a `<<SOLUTION>>` marker. */
 	boilerplate(parsed: ParsedLeetCode): string;
-	/** Assert-based test harness for the parsed cases. */
-	harness(parsed: ParsedLeetCode): string;
-	/** `program`-type wrapper: reads the declared channel, writes `$LEET_OUT`. */
-	programBoilerplate(parsed: ParsedLeetCode, config: ProgramConfig): string;
 }
 
 const LANG_CODEGEN: Record<LangId, LangCodegen> = {
-	java:       { boilerplate: javaBoilerplate,   harness: javaHarness,   programBoilerplate: javaProgramBoilerplate },
-	python:     { boilerplate: pythonBoilerplate, harness: pythonHarness, programBoilerplate: pythonProgramBoilerplate },
-	javascript: { boilerplate: jsBoilerplate,     harness: jsHarness,     programBoilerplate: jsProgramBoilerplate },
-	rust:       { boilerplate: rustBoilerplate,   harness: rustHarness,   programBoilerplate: rustProgramBoilerplate },
-	typescript: { boilerplate: tsBoilerplate,     harness: tsHarness,     programBoilerplate: tsProgramBoilerplate },
+	java:       { boilerplate: javaBoilerplate },
+	python:     { boilerplate: pythonBoilerplate },
+	javascript: { boilerplate: jsBoilerplate },
+	rust:       { boilerplate: rustBoilerplate },
+	typescript: { boilerplate: tsBoilerplate },
 };
-
-/**
- * Generates the `program`-type Layer-1 starter: same signature shape as
- * {@link generateBoilerplate}, but the emitted `main` reads its case from the
- * channel declared in `config` (never a fixed stdin reader when the channel
- * is `argv`/`flags`) and writes the graded answer to `$LEET_OUT`
- * (`out-channel.ts`) instead of stdout — the defining trait of the `program`
- * test type over `call`.
- *
- * @param parsed   - Parsed LeetCode artifact (function name, params, returns).
- * @param language - Target language id.
- * @param config   - Parsed `program:` block (channel + optional flags).
- * @returns Program-shaped boilerplate containing exactly one `<<SOLUTION>>`
- *   marker, or `''` for a language with no registered codegen.
- *
- * @example
- * generateProgramBoilerplate(parsed, 'java', { channel: 'argv' });
- */
-export function generateProgramBoilerplate(parsed: ParsedLeetCode, language: string, config: ProgramConfig): string {
-	return isLangId(language) ? LANG_CODEGEN[language].programBoilerplate(parsed, config) : '';
-}
 
 /**
  * Converts a JSON value into a language-specific source-code literal.

@@ -1,14 +1,13 @@
 import * as assert from 'node:assert';
 import {
     generateBoilerplate,
-    generateTestHarness,
     jsonToLiteral,
 } from '../src/services/leetcode-codegen.service.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
 import type { ParsedLeetCode } from '../src/types/leetcode.types.js';
 
 /**
- * Unit tests for generateBoilerplate, generateTestHarness, and jsonToLiteral
+ * Unit tests for generateBoilerplate and jsonToLiteral
  * from services/leetcode-codegen.service.ts.
  */
 suite('leetcode-codegen', () => {
@@ -113,63 +112,6 @@ suite('leetcode-codegen', () => {
             const src = generateBoilerplate(fixture({ functions: { javascript: 'twoSumImpl' } }), 'javascript');
             assert.ok(/function\s+twoSumImpl\(nums,\s*target\)/.test(src));
         });
-    });
-
-    // ── generateTestHarness ───────────────────────────────────────────────────
-
-    suite('generateTestHarness — Java', () => {
-        test('one assertion per test case', () => {
-            const out = generateTestHarness(fixture(), 'java');
-            // crude proxy: count `Arrays.equals` / `==` based assertions per call site
-            const calls = out.match(/twoSum\(/g) ?? [];
-            assert.strictEqual(calls.length, 2);
-        });
-        test('includes class with main method', () => {
-            const out = generateTestHarness(fixture(), 'java');
-            assert.ok(/class\s+\w+/.test(out));
-            assert.ok(out.includes('public static void main'));
-        });
-        test('input arrays use new int[]{…} literal syntax', () => {
-            const out = generateTestHarness(fixture(), 'java');
-            assert.ok(out.includes('new int[]{2, 7}') || out.includes('new int[]{2,7}'));
-        });
-    });
-
-    suite('generateTestHarness — Python', () => {
-        test('one assert per test case', () => {
-            const out = generateTestHarness(fixture(), 'python');
-            const asserts = out.match(/^assert\s+/mg) ?? [];
-            assert.strictEqual(asserts.length, 2);
-        });
-        test('uses Python list literals for arrays', () => {
-            const out = generateTestHarness(fixture(), 'python');
-            assert.ok(out.includes('[2, 7]') || out.includes('[2,7]'));
-        });
-    });
-
-    suite('generateTestHarness — JavaScript', () => {
-        test('one assert.deepStrictEqual per test case', () => {
-            const out = generateTestHarness(fixture(), 'javascript');
-            const asserts = out.match(/assert\.(deepStrictEqual|strictEqual)/g) ?? [];
-            assert.strictEqual(asserts.length, 2);
-        });
-        test('uses JS array literals for inputs', () => {
-            const out = generateTestHarness(fixture(), 'javascript');
-            assert.ok(out.includes('[2, 7]') || out.includes('[2,7]'));
-        });
-        test('call args follow params order: twoSum(nums, target)', () => {
-            const out = generateTestHarness(fixture(), 'javascript');
-            // nums first, target second — check the first call uses [2,7] then 9
-            assert.ok(/twoSum\(\s*\[2,\s*7\]\s*,\s*9\s*\)/.test(out));
-        });
-    });
-
-    test('empty tests array still produces compilable minimal harness with no assertions', () => {
-        const out = generateTestHarness(fixture({ tests: [] }), 'python');
-        const asserts = out.match(/^assert\s+/mg) ?? [];
-        assert.strictEqual(asserts.length, 0);
-        // non-empty string returned
-        assert.ok(out.length > 0);
     });
 
     // ── jsonToLiteral ─────────────────────────────────────────────────────────

@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 import {
-	FETCH_GUARD_BLOCK, HARNESS_LIBS, RENDER_RUNNER, renderRunnerCommand, renderRunnerSource,
+	FETCH_GUARD_BLOCK, HARNESS_LIBS, RENDER_RUNNER, renderRunnerSource,
 } from '../src/services/test-envs/project/render.driver.js';
 import { MAX_HTTP_BODY_BYTES } from '../src/services/test-envs/http/http-case.helpers.js';
 import { ensureLibEnv, libEnvDir } from '../src/services/libs/lib-cache.service.js';
@@ -186,10 +186,6 @@ suite('project render driver', () => {
 			assert.notStrictEqual(performAt, -1, 'perform call present');
 			assert.ok(settleAt < performAt, 'pending fetches are settled before the step is performed');
 		});
-	});
-
-	test('the run command is a fixed literal with no interpolated data', () => {
-		assert.strictEqual(renderRunnerCommand(), `node ${RENDER_RUNNER}`);
 	});
 
 	test('the harness declares its own toolchain, separate from an artifact\'s libs', () => {

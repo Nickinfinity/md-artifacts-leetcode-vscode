@@ -2,11 +2,8 @@ import * as vscode from 'vscode';
 import { activeChallenge, endChallenge } from '../services/leetcode-challenge.service.js';
 import { appendAttempt } from '../services/attempts-writer.service.js';
 import { patchFrontmatterField } from '../services/frontmatter-patcher.service.js';
-import { estimateBigO } from '../services/leetcode-bigo.service.js';
-import { functionNameFor } from '../services/leetcode-parser.service.js';
 import { escapeRe } from '../services/leetcode-candidate.helpers.js';
 import {
-	renderBigOEstimateHtml,
 	renderLeetCodePreviewHtml,
 	renderTestResultsHtml,
 } from '../ui/panels/leetcodePreview.panel.js';

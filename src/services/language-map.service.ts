@@ -91,16 +91,3 @@ export function extForLang(langId: string): string {
 	if (known) { return known; }
 	return SAFE_EXT_RE.test(langId) ? langId : 'txt';
 }
-
-/**
- * Convenience composition: fence info-string → file extension.
- *
- * @param fenceLang - Fence info-string or language heading, any casing.
- * @returns Extension without the leading dot.
- *
- * @example
- * extForFenceLang('Python'); // → 'py'
- */
-export function extForFenceLang(fenceLang: string): string {
-	return extForLang(resolveLangId(fenceLang));
-}
