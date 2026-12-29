@@ -1,19 +1,16 @@
 import * as assert from 'node:assert';
-import {
-	collectResults,
-	compileFailure,
-	errorResult,
-	timedOut,
-} from '../src/services/leetcode-runner.helpers.js';
+import { SuiteResults } from '../src/grading/suite-results.js';
+import type { CaseOutcome } from '../src/grading/sentinel-protocol.js';
+import { CanonicalJson } from '../src/shared/canonical-json.js';
 import type { TestCase } from '../src/types/leetcode.types.js';
-import type { CaseOutcome } from '../src/services/test-envs/env.types.js';
 
 /**
- * Unit tests for the pure result-collection logic extracted from the runner
- * service — exercisable without spinning a subprocess, unlike the integration
+ * Unit tests for the result-collection logic of the runner — exercisable without spinning a subprocess, unlike the integration
  * `leetcode-runner` suite.
  */
 suite('runner helpers', () => {
+
+    const results = new SuiteResults(new CanonicalJson());
 
     const cases: TestCase[] = [
         { input: { a: 1, b: 2 }, expected: 3 },
@@ -27,7 +24,7 @@ suite('runner helpers', () => {
                 { index: 0, actual: '3', ms: 1 },
                 { index: 1, actual: '8', ms: 2 },
             ];
-            const r = collectResults(cases, outcomes, null);
+            const r = results.collect(cases, outcomes, null);
             assert.strictEqual(r[0].passed, true);
             assert.strictEqual(r[1].passed, false);
             assert.strictEqual(r[1].actual, '8');
@@ -36,12 +33,12 @@ suite('runner helpers', () => {
 
         test('compares canonically, not by raw stdout (object key order)', () => {
             const objCases: TestCase[] = [{ input: {}, expected: { b: 2, a: 1 } }];
-            const r = collectResults(objCases, [{ index: 0, actual: '{"a":1,"b":2}', ms: 0 }], null);
+            const r = results.collect(objCases, [{ index: 0, actual: '{"a":1,"b":2}', ms: 0 }], null);
             assert.strictEqual(r[0].passed, true);
         });
 
         test('an outcome error becomes a failed result carrying its duration', () => {
-            const r = collectResults(cases, [{ index: 0, error: 'boom', ms: 7 }, { index: 1, actual: '9', ms: 1 }], null);
+            const r = results.collect(cases, [{ index: 0, error: 'boom', ms: 7 }, { index: 1, actual: '9', ms: 1 }], null);
             assert.strictEqual(r[0].passed, false);
             assert.strictEqual(r[0].error, 'boom');
             assert.strictEqual(r[0].duration, 7);
@@ -49,20 +46,20 @@ suite('runner helpers', () => {
         });
 
         test('a missing case inherits the run failure message (timeout attribution)', () => {
-            const r = collectResults(cases, [{ index: 0, actual: '3', ms: 1 }], { timedOut: true, message: 'timeout' });
+            const r = results.collect(cases, [{ index: 0, actual: '3', ms: 1 }], { timedOut: true, message: 'timeout' });
             assert.strictEqual(r[0].passed, true, 'printed case survives');
             assert.strictEqual(r[1].passed, false);
             assert.strictEqual(r[1].error, 'timeout');
         });
 
         test('a missing case with no failure reports "no output"', () => {
-            const r = collectResults(cases, [], null);
+            const r = results.collect(cases, [], null);
             assert.ok(r.every(x => x.error === 'no output' && !x.passed));
         });
     });
 
     test('errorResult echoes input/expected and zeroes actual/duration', () => {
-        const e = errorResult(0, cases[0], 'nope');
+        const e = results.error(0, cases[0], 'nope');
         assert.deepStrictEqual(e, {
             index: 0, passed: false, input: { a: 1, b: 2 }, expected: 3,
             actual: '', duration: 0, error: 'nope',
@@ -75,14 +72,14 @@ suite('runner helpers', () => {
 
         test('reports a compiler diagnostic verbatim', () => {
             assert.strictEqual(
-                compileFailure({ stderr: 'Solution.java:3: error: \';\' expected' }),
+                results.compileFailure({ stderr: 'Solution.java:3: error: \';\' expected' }),
                 "compilation error: Solution.java:3: error: ';' expected",
             );
         });
 
         test('falls back to the error message when there is no stderr at all', () => {
             assert.strictEqual(
-                compileFailure({ message: 'Command failed: javac' }),
+                results.compileFailure({ message: 'Command failed: javac' }),
                 'compilation error: Command failed: javac',
             );
         });
@@ -95,13 +92,13 @@ suite('runner helpers', () => {
          */
         test('a blank stderr is a silent compiler, not a reason', () => {
             assert.strictEqual(
-                compileFailure({ stderr: '   ', message: 'Command failed: javac' }),
+                results.compileFailure({ stderr: '   ', message: 'Command failed: javac' }),
                 'compilation error: unknown failure',
             );
         });
 
         test('never renders an empty reason', () => {
-            assert.strictEqual(compileFailure({}), 'compilation error: unknown failure');
+            assert.strictEqual(results.compileFailure({}), 'compilation error: unknown failure');
         });
 
         /**
@@ -110,13 +107,13 @@ suite('runner helpers', () => {
          * syntax mistake that is not there.
          */
         test('a killed compile is called a timeout, not an unknown failure', () => {
-            assert.strictEqual(compileFailure({ killed: true }), 'compilation timed out');
-            assert.strictEqual(compileFailure({ signal: 'SIGTERM' }), 'compilation timed out');
+            assert.strictEqual(results.compileFailure({ killed: true }), 'compilation timed out');
+            assert.strictEqual(results.compileFailure({ signal: 'SIGTERM' }), 'compilation timed out');
         });
 
         test('a timeout wins over whatever partial stderr arrived', () => {
             assert.strictEqual(
-                compileFailure({ killed: true, stderr: 'warning: unused import' }),
+                results.compileFailure({ killed: true, stderr: 'warning: unused import' }),
                 'compilation timed out',
             );
         });
@@ -125,13 +122,13 @@ suite('runner helpers', () => {
     suite('timedOut', () => {
 
         test('true for a killed child, however it was reported', () => {
-            assert.strictEqual(timedOut({ killed: true }), true);
-            assert.strictEqual(timedOut({ signal: 'SIGTERM' }), true);
+            assert.strictEqual(results.timedOut({ killed: true }), true);
+            assert.strictEqual(results.timedOut({ signal: 'SIGTERM' }), true);
         });
 
         test('false for a child that exited on its own terms', () => {
-            assert.strictEqual(timedOut({}), false);
-            assert.strictEqual(timedOut({ killed: false, signal: null }), false);
+            assert.strictEqual(results.timedOut({}), false);
+            assert.strictEqual(results.timedOut({ killed: false, signal: null }), false);
         });
     });
 });

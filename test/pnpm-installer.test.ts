@@ -2,9 +2,11 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { ensureLibEnv, libEnvDir } from '../src/services/libs/lib-cache.service.js';
-import { pnpmInstaller } from '../src/services/libs/pnpm.installer.js';
-import { parsePnpmSpec } from '../src/services/libs/lib-spec.helpers.js';
+import { PnpmGrammar } from '../src/libs/pnpm/pnpm-grammar.js';
+import { PnpmInstaller } from '../src/libs/pnpm/pnpm-installer.js';
+import { SafeJson } from '../src/shared/safe-json.js';
+import { LibraryRig } from './support/library-rig.js';
+import { ScriptedProcesses } from './support/scripted-processes.js';
 
 /**
  * The pnpm arm of the library cache: pnpm's argv, and the warm probe that
@@ -14,10 +16,9 @@ import { parsePnpmSpec } from '../src/services/libs/lib-spec.helpers.js';
  * network: the grammar gate runs **before** any subprocess exists, and the
  * command is built as an **argv array** — never a string a shell could reparse.
  *
- * Everything cache-shaped goes through `ensureLibEnv` with the real
- * `pnpmInstaller` injected, because that is the only path production uses;
- * `installLibs` and `libCacheDir` were retired when the cache service took
- * over the key, the warm probe and the install budget.
+ * Everything cache-shaped goes through `LibCache` with the real pnpm
+ * ecosystem, because that is the only path production uses; only the process
+ * runner is a fake.
  */
 suite('pnpm installer', () => {
 
@@ -44,65 +45,61 @@ suite('pnpm installer', () => {
 	 * effects of a real `pnpm add` that the warm probe depends on.
 	 *
 	 * The specs are recovered from the argv rather than passed in, so a call
-	 * site reads as one `ensureLibEnv` call and cannot drift from it. A spec is
+	 * site reads as one `install` call and cannot drift from it. A spec is
 	 * any argument that is neither the subcommand, nor the target directory,
 	 * nor a flag — and the grammar guarantees no spec starts with `-`, so this
 	 * stays correct as the flag set changes.
 	 */
-	function spy(): { calls: { file: string; args: string[] }[]; run: (file: string, args: string[], cwd: string) => Promise<void> } {
-		const calls: { file: string; args: string[] }[] = [];
-		return {
-			calls,
-			run: async (file, args, cwd) => {
-				calls.push({ file, args });
-				fs.mkdirSync(path.join(cwd, 'node_modules'), { recursive: true });
-				const specs = args.filter(a => !a.startsWith('-') && a !== 'add' && a !== cwd);
-				for (const spec of specs) {
-					const parsed = parsePnpmSpec(spec);
-					assert.ok(parsed.ok);
-					const { name } = parsed.spec;
-					const pkgDir = path.join(cwd, 'node_modules', name);
-					fs.mkdirSync(pkgDir, { recursive: true });
-					// `package.json`, not just the directory. The warm probe asks whether
-					// each package is *loadable*, because macOS prunes `/var/folders`
-					// file by file and leaves gutted package directories behind — a stub
-					// that created only the directory modelled the swept state, not a
-					// successful install.
-					// A declared `bin`, and the file backing it — real packages ship
-					// executables, and the warm probe checks they survived.
-					fs.mkdirSync(path.join(pkgDir, 'bin'), { recursive: true });
-					fs.writeFileSync(path.join(pkgDir, 'bin', 'cli.js'), '#!/usr/bin/env node\n', 'utf-8');
-					fs.writeFileSync(
-						path.join(pkgDir, 'package.json'),
-						`{"name":"${name}","bin":{"${name}":"./bin/cli.js"}}`, 'utf-8',
-					);
-				}
-			},
-		};
+	function spy(): ScriptedProcesses {
+		return new ScriptedProcesses(({ args, options }) => {
+			const cwd = options.cwd ?? '';
+			fs.mkdirSync(path.join(cwd, 'node_modules'), { recursive: true });
+			const specs = args.filter(a => !a.startsWith('-') && a !== 'add' && a !== cwd);
+			for (const spec of specs) {
+				const parsed = new PnpmGrammar().parse(spec);
+				assert.ok(parsed.ok);
+				const { name } = parsed.spec;
+				const pkgDir = path.join(cwd, 'node_modules', name);
+				fs.mkdirSync(pkgDir, { recursive: true });
+				// `package.json`, not just the directory. The warm probe asks whether
+				// each package is *loadable*, because macOS prunes `/var/folders`
+				// file by file and leaves gutted package directories behind — a stub
+				// that created only the directory modelled the swept state, not a
+				// successful install.
+				// A declared `bin`, and the file backing it — real packages ship
+				// executables, and the warm probe checks they survived.
+				fs.mkdirSync(path.join(pkgDir, 'bin'), { recursive: true });
+				fs.writeFileSync(path.join(pkgDir, 'bin', 'cli.js'), '#!/usr/bin/env node\n', 'utf-8');
+				fs.writeFileSync(
+					path.join(pkgDir, 'package.json'),
+					`{"name":"${name}","bin":{"${name}":"./bin/cli.js"}}`, 'utf-8',
+				);
+			}
+		});
 	}
 
-	/** Resolve through the real pnpm installer, with the network stubbed out. */
-	async function install(libs: string[], run: ReturnType<typeof spy>['run']) {
-		return ensureLibEnv('pnpm', libs, { run, installers: { pnpm: pnpmInstaller } });
+	/** Resolve through the real pnpm ecosystem, with the network stubbed out. */
+	async function install(libs: string[], processes: ScriptedProcesses) {
+		return new LibraryRig(processes).cache.resolve('pnpm', libs);
 	}
 
 	suite('warm cache requires the declared packages on disk', () => {
 
 		test('a warm cache short-circuits the install', async () => {
 			const runner = spy();
-			await install(['react@^19.0.0'], runner.run);
-			await install(['react@^19.0.0'], runner.run);
+			await install(['react@^19.0.0'], runner);
+			await install(['react@^19.0.0'], runner);
 
 			assert.strictEqual(runner.calls.length, 1, 'the second resolve must skip the install');
 		});
 
 		test('a marker with no node_modules is not warm — the install runs again', async () => {
 			const runner = spy();
-			const dir = libEnvDir('pnpm', ['react@^19.0.0']);
+			const dir = LibraryRig.folder('pnpm', ['react@^19.0.0']);
 			fs.mkdirSync(dir, { recursive: true });
 			fs.writeFileSync(path.join(dir, '.leet-installed'), 'pnpm', 'utf-8');
 
-			const result = await install(['react@^19.0.0'], runner.run);
+			const result = await install(['react@^19.0.0'], runner);
 
 			assert.strictEqual(result.ok, true);
 			assert.strictEqual(runner.calls.length, 1);
@@ -115,41 +112,41 @@ suite('pnpm installer', () => {
 		 */
 		test('a swept cache — marker, empty node_modules — reinstalls', async () => {
 			const runner = spy();
-			await install(['react@^19.0.0'], runner.run);
+			await install(['react@^19.0.0'], runner);
 
-			const dir = libEnvDir('pnpm', ['react@^19.0.0']);
+			const dir = LibraryRig.folder('pnpm', ['react@^19.0.0']);
 			fs.rmSync(path.join(dir, 'node_modules'), { recursive: true });
 			fs.mkdirSync(path.join(dir, 'node_modules'), { recursive: true });
 
-			await install(['react@^19.0.0'], runner.run);
+			await install(['react@^19.0.0'], runner);
 			assert.strictEqual(runner.calls.length, 2);
 		});
 
 		test('a partly swept cache — one package gone — reinstalls', async () => {
 			const runner = spy();
 			const libs = ['react@^19.0.0', 'jsdom@^26.0.0'];
-			await install(libs, runner.run);
+			await install(libs, runner);
 
-			fs.rmSync(path.join(libEnvDir('pnpm', libs), 'node_modules', 'jsdom'), { recursive: true });
+			fs.rmSync(path.join(LibraryRig.folder('pnpm', libs), 'node_modules', 'jsdom'), { recursive: true });
 
-			await install(libs, runner.run);
+			await install(libs, runner);
 			assert.strictEqual(runner.calls.length, 2, 'one missing package must reinstall the set');
 		});
 
 		test('a scoped package is looked for under its scope directory', async () => {
 			const runner = spy();
 			const libs = ['@types/node@^20.0.0'];
-			await install(libs, runner.run);
+			await install(libs, runner);
 
-			assert.ok(fs.existsSync(path.join(libEnvDir('pnpm', libs), 'node_modules', '@types', 'node')));
+			assert.ok(fs.existsSync(path.join(LibraryRig.folder('pnpm', libs), 'node_modules', '@types', 'node')));
 
-			await install(libs, runner.run);
+			await install(libs, runner);
 			assert.strictEqual(runner.calls.length, 1, 'a scoped package on disk is warm');
 		});
 
 		test('warmPaths names each declared package\'s package.json, not its directory', () => {
 			assert.deepStrictEqual(
-				pnpmInstaller.warmPaths([
+				new PnpmInstaller(new ScriptedProcesses(), new SafeJson()).warmPaths([
 					{ ecosystem: 'pnpm', name: 'react', range: '^19.0.0' },
 					{ ecosystem: 'pnpm', name: '@types/node' },
 				]),
@@ -176,33 +173,33 @@ suite('pnpm installer', () => {
 		 */
 		test('a package whose declared bin was swept is not warm', async () => {
 			const runner = spy();
-			await install(['typescript@^5.9.0'], runner.run);
+			await install(['typescript@^5.9.0'], runner);
 
-			const dir = libEnvDir('pnpm', ['typescript@^5.9.0']);
+			const dir = LibraryRig.folder('pnpm', ['typescript@^5.9.0']);
 			fs.rmSync(path.join(dir, 'node_modules', 'typescript', 'bin'), { recursive: true });
 
-			await install(['typescript@^5.9.0'], runner.run);
+			await install(['typescript@^5.9.0'], runner);
 			assert.strictEqual(runner.calls.length, 2, 'a gutted executable must reinstall the set');
 		});
 
 		test('an unparseable manifest is not warm — it fails closed', async () => {
 			const runner = spy();
-			await install(['react@^19.0.0'], runner.run);
+			await install(['react@^19.0.0'], runner);
 
-			const dir = libEnvDir('pnpm', ['react@^19.0.0']);
+			const dir = LibraryRig.folder('pnpm', ['react@^19.0.0']);
 			fs.writeFileSync(path.join(dir, 'node_modules', 'react', 'package.json'), '{ not json', 'utf-8');
 
-			await install(['react@^19.0.0'], runner.run);
+			await install(['react@^19.0.0'], runner);
 			assert.strictEqual(runner.calls.length, 2);
 		});
 
 		test('a package directory stripped of its package.json is not warm', async () => {
 			const runner = spy();
-			const dir = libEnvDir('pnpm', ['react@^19.0.0']);
+			const dir = LibraryRig.folder('pnpm', ['react@^19.0.0']);
 			fs.mkdirSync(path.join(dir, 'node_modules', 'react'), { recursive: true });
 			fs.writeFileSync(path.join(dir, '.leet-installed'), 'pnpm', 'utf-8');
 
-			await install(['react@^19.0.0'], runner.run);
+			await install(['react@^19.0.0'], runner);
 
 			assert.strictEqual(runner.calls.length, 1, 'a gutted package must trigger a reinstall');
 		});
@@ -212,7 +209,7 @@ suite('pnpm installer', () => {
 
 		test('a flag-shaped lib name spawns nothing at all', async () => {
 			const runner = spy();
-			const result = await install(['react@^19.0.0', '--target=/etc'], runner.run);
+			const result = await install(['react@^19.0.0', '--target=/etc'], runner);
 
 			assert.strictEqual(result.ok, false);
 			assert.deepStrictEqual(runner.calls, []);
@@ -220,14 +217,14 @@ suite('pnpm installer', () => {
 
 		test('a traversal-shaped lib name spawns nothing at all', async () => {
 			const runner = spy();
-			const result = await install(['../../etc/passwd'], runner.run);
+			const result = await install(['../../etc/passwd'], runner);
 
 			assert.strictEqual(result.ok, false);
 			assert.deepStrictEqual(runner.calls, []);
 		});
 
 		test('the rejected names are reported, not swallowed', async () => {
-			const result = await install(['--target=/etc'], spy().run);
+			const result = await install(['--target=/etc'], spy());
 			assert.ok(!result.ok);
 			assert.match(result.reason, /--target=\/etc/);
 		});
@@ -240,7 +237,7 @@ suite('pnpm installer', () => {
 		for (const spec of ['file:../../etc', 'link:/', 'git+ssh://x/y', 'workspace:*']) {
 			test(`the protocol spec '${spec}' spawns nothing at all`, async () => {
 				const runner = spy();
-				const result = await install([spec], runner.run);
+				const result = await install([spec], runner);
 
 				assert.strictEqual(result.ok, false);
 				assert.deepStrictEqual(runner.calls, []);
@@ -249,7 +246,7 @@ suite('pnpm installer', () => {
 
 		test('one hostile entry refuses the whole set — no partial install', async () => {
 			const runner = spy();
-			const result = await install(['react@^19.0.0', 'file:../../etc'], runner.run);
+			const result = await install(['react@^19.0.0', 'file:../../etc'], runner);
 
 			assert.strictEqual(result.ok, false);
 			assert.deepStrictEqual(runner.calls, []);
@@ -260,9 +257,9 @@ suite('pnpm installer', () => {
 
 		test('runs pnpm, never npm — the package manager this project uses', async () => {
 			const runner = spy();
-			await install(['react@^19.0.0'], runner.run);
+			await install(['react@^19.0.0'], runner);
 
-			assert.strictEqual(runner.calls[0].file, 'pnpm');
+			assert.strictEqual(runner.calls[0].program, 'pnpm');
 			assert.strictEqual(runner.calls[0].args[0], 'add');
 		});
 
@@ -271,7 +268,7 @@ suite('pnpm installer', () => {
 			// non-zero over it — without this flag every esbuild install reads
 			// as `install failed`.
 			const runner = spy();
-			await install(['esbuild@^0.25.0'], runner.run);
+			await install(['esbuild@^0.25.0'], runner);
 
 			assert.ok(
 				runner.calls[0].args.includes('--config.strict-dep-builds=false'),
@@ -281,7 +278,7 @@ suite('pnpm installer', () => {
 
 		test('is an argv array, with every lib as its own element', async () => {
 			const runner = spy();
-			await install(['react@^19.0.0', 'vite@^7.0.0'], runner.run);
+			await install(['react@^19.0.0', 'vite@^7.0.0'], runner);
 
 			assert.strictEqual(runner.calls.length, 1);
 			const { args } = runner.calls[0];
@@ -292,15 +289,15 @@ suite('pnpm installer', () => {
 
 		test('renders each spec from validated fields, not the raw string', async () => {
 			const runner = spy();
-			await install(['@types/node@^20'], runner.run);
+			await install(['@types/node@^20'], runner);
 			assert.ok(runner.calls[0].args.includes('@types/node@^20'), runner.calls[0].args.join(' '));
 		});
 
 		test('installs into a directory belonging to that set’s cache key', async () => {
 			const runner = spy();
-			await install(['react@^19.0.0'], runner.run);
+			await install(['react@^19.0.0'], runner);
 
-			const key = libEnvDir('pnpm', ['react@^19.0.0']);
+			const key = LibraryRig.folder('pnpm', ['react@^19.0.0']);
 			const target = runner.calls[0].args[runner.calls[0].args.indexOf('--dir') + 1];
 			assert.ok(target.startsWith(key), `${target} is not under ${key}`);
 		});
@@ -313,17 +310,17 @@ suite('pnpm installer', () => {
 		 */
 		test('authors no manifest of its own — pnpm writes one', async () => {
 			const runner = spy();
-			await install(['react@^19.0.0'], runner.run);
+			await install(['react@^19.0.0'], runner);
 
 			assert.strictEqual(
-				fs.existsSync(path.join(libEnvDir('pnpm', ['react@^19.0.0']), 'package.json')), false,
+				fs.existsSync(path.join(LibraryRig.folder('pnpm', ['react@^19.0.0']), 'package.json')), false,
 				'the installer must not write a package.json — pnpm add --dir writes its own',
 			);
 		});
 
 		test('an empty lib list needs no install at all', async () => {
 			const runner = spy();
-			const result = await install([], runner.run);
+			const result = await install([], runner);
 
 			assert.strictEqual(result.ok, true);
 			assert.deepStrictEqual(runner.calls, []);

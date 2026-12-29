@@ -162,7 +162,9 @@ src/
 │   └── test-envs/      # (test type × language) envs, each declaring the leetcode types it serves
 │       ├── function/   # The five `function` envs, all built by makeFunctionEnv(spec)
 │       └── project/    # Multi-file, check-graded: files writer, installer, render driver, check kinds
+├── grading/            # SentinelProtocol and SuiteResults: what a suite printed → a result per case
 ├── languages/          # ExerciseLanguages: names on a fence → id, runnable language, extension
+├── libs/               # One Ecosystem per registry (grammar, installer, variables), the shared cache
 ├── ports/              # Interfaces to VS Code and processes; `vs-*.ts` are their only VS Code adapters
 ├── process/            # NodeProcessRunner, the door to `node:child_process` for new code
 ├── screens/            # HTML of the pages, one class per part
@@ -591,7 +593,7 @@ this path is a `call` check asking for the buffer env of the one file it grades.
 |---|---|---|
 | Grammar | [project-parser.helpers.ts](src/services/project-parser.helpers.ts) | `## Files`, `libs:`, `checks:`, `packages:` (via `parsePackages`), `check=<name>` case binding, warnings |
 | Containment | [files.writer.ts](src/services/test-envs/project/files.writer.ts) | `resolveContained` — **the** path authority; writes the tree, `role: readonly` → mode `0o444` |
-| Toolchain | [libs/](src/services/libs/) | grammar → argv install → shared cache under `os.tmpdir()`, one door (`ensureLibEnv`) |
+| Toolchain | [libs/](src/libs/) | grammar → argv install → shared cache under `os.tmpdir()`, one door (`LibCache.resolve`) |
 | Linking | [modules.linker.ts](src/services/test-envs/project/modules.linker.ts) | per-run `node_modules` of symlinks into that cache — pnpm's layout |
 | Render | [render.driver.ts](src/services/test-envs/project/render.driver.ts) | esbuild bundle + jsdom mount, one `__LEET__` line per case |
 | Check kinds | [checks.ts](src/services/test-envs/project/checks.ts) · [build.check.ts](src/services/test-envs/project/build.check.ts) · [http/http.check.ts](src/services/test-envs/http/http.check.ts) | `dom-assert` / `css-assert` / `build` / `http` |
@@ -673,7 +675,7 @@ Rules that are load-bearing, not stylistic:
   did not resolve from. An empty set installs nothing, links nothing, and leaves no
   `node_modules` in the solver's folder.
 - **Warm means the packages are on disk, not that the marker is — and the probe has to be
-  deep enough to notice.** `isWarm` checks `.leet-installed`, **then** every path the installer
+  deep enough to notice.** `WarmProbe.holds` checks `.leet-installed`, **then** every path the installer
   declares (`warmPaths`), **then** its optional `verifyWarm`. Each layer was added because the
   one above it read warm over a broken tree: macOS prunes `/var/folders` **file by file**, so a
   swept entry keeps its directory skeleton and loses its contents. Probing for a *directory* per
@@ -734,7 +736,7 @@ Rules that are load-bearing, not stylistic:
   target, so **discarding an attempt does not touch the shared cache** (confirmed against the
   shipped extension-host bundle and re-tested with those exact options).
 - **One install per grading run, per registry.** `installSetsFor` groups `libs:` by
-  `ecosystemFor(language)` and resolves each through `ensureLibEnv`, so a FastAPI-plus-React
+  `EcosystemRegistry.forLanguage` and resolves each through `LibCache.resolve`, so a FastAPI-plus-React
   exercise gets a venv **and** a node environment. Unioning them would fetch the unrelated npm
   package named `requests`, which no name-shape grammar can distinguish. Only the **npm** dir is
   `linkModules`'d into the run — a write through a link escapes into the shared cache, and every
@@ -868,20 +870,24 @@ would otherwise discard lines already produced. **Comparison** runs through `can
 ### Library support — four registries, one door
 
 An artifact's `libs:` is installed at run time into a shared cache; the extension itself
-still bundles nothing. Everything lives under [src/services/libs/](src/services/libs/):
+still bundles nothing. Everything lives under [src/libs/](src/libs/), one `Ecosystem` per registry:
 
 | Piece | File | Owns |
 |---|---|---|
-| Authority | [lib-ecosystem.ts](src/services/libs/lib-ecosystem.ts) | `LibEcosystem`, `ecosystemFor`, the `LibInstaller` contract, `ParsedLibSpec` |
-| Grammars | [lib-spec.helpers.ts](src/services/libs/lib-spec.helpers.ts) | the four `parseSpec` subsets — **the** trust boundary |
-| Cache | [lib-cache.service.ts](src/services/libs/lib-cache.service.ts) | `ensureLibEnv`: key, warm probe, tmp+rename, budget, named `ENOENT` |
-| Consumption | [lib-env.helpers.ts](src/services/libs/lib-env.helpers.ts) | dir → `NODE_PATH` / `VIRTUAL_ENV` / `CLASSPATH` / `CARGO_TARGET_DIR` |
-| Installers | `pnpm` · `pip` · `cargo` · `maven` `.installer.ts` | one argv shape each |
+| Registries | [ecosystem.ts](src/libs/ecosystem.ts) · [ecosystem-registry.ts](src/libs/ecosystem-registry.ts) | `Ecosystem` (id, grammar, installer, `variables`); the only list of registries, `forLanguage` |
+| Grammars | [bounded-grammar.ts](src/libs/bounded-grammar.ts) + one `*-grammar.ts` per registry | the four `parse` subsets — **the** trust boundary |
+| Installers | [tool-installer.ts](src/libs/tool-installer.ts) + one `*-installer.ts` per registry | the commands of one install, each through `ProcessRunner` |
+| Cache | [lib-cache.ts](src/libs/lib-cache.ts) · [warm-probe.ts](src/libs/warm-probe.ts) | `LibCache.resolve`: validate, key, warm probe, tmp+rename, named missing tool |
+| Consumption | [lib-environment.ts](src/libs/lib-environment.ts) | installed folders → `NODE_PATH` / `VIRTUAL_ENV` / `CLASSPATH` / `CARGO_TARGET_DIR` and `PATH` |
+
+[services/libraries.ts](src/services/libraries.ts) builds `ecosystems`, `libCache` and
+`libEnvironment` for the modules that are not classes yet. A new registry is a folder under
+`src/libs/`, one line in the `LibEcosystem` type and one in `EcosystemRegistry`'s list.
 
 Rules that are load-bearing, not stylistic:
 
 - **`LANGUAGES[lang].ecosystem` is the only map from language to toolchain.** Read it through
-  `ecosystemFor`, which folds `*react` display ids and resolves aliases; never index a raw
+  `EcosystemRegistry.forLanguage`, which folds `*react` display ids and resolves aliases; never index a raw
   `libs:` key, which is untrusted text. The ids name the **tool** — `pnpm`, not `npm`, because
   pnpm is what gets invoked and an id that said otherwise made the name disagree with the
   behaviour. Packages still come from registry.npmjs.org.
@@ -950,13 +956,13 @@ Rules that are load-bearing, not stylistic:
   (VSX-227). `gradeProjectDir` already resolved the per-ecosystem directories before it boots
   anything, so `bootStack` and `runPackageHttpCheck` are handed that same map rather than
   resolving a second time — the rule above still holds, there is still one resolver.
-  `libExecEnv` ([libs/lib-env.helpers.ts](src/services/libs/lib-env.helpers.ts)) composes it
-  once: `mergeLibEnvVars` for the ecosystem variables, then `runDir/node_modules/.bin` and any
+  `LibEnvironment.forRun` ([lib-environment.ts](src/libs/lib-environment.ts)) composes it
+  once: `merged` for the ecosystem variables, then `runDir/node_modules/.bin` and any
   `<venv>/bin` **prepended** to the inherited `PATH`. `build.check.ts`, `runInstall` and
   `composeChildEnv` all call it, so the composition has one home instead of three copies.
   **Ordering is the guard, and it is true by construction:** the library values are assigned
   first, the artifact's `exposeAs` entries second (each filtered by `isSafeExposeName`), `PORT`
-  last. `LIB_SEAM_VARS` is *derived* from the same `libEnvVars` that composes the trusted half,
+  last. `LIB_SEAM_VARS` is *derived* from the same `Ecosystem.variables` that compose the trusted half,
   so an artifact can never name `VIRTUAL_ENV`/`NODE_PATH`/`CLASSPATH`/`CARGO_TARGET_DIR`, and a
   fifth ecosystem is covered the day it is added rather than the day someone remembers.
   **The widening this bought, stated:** `node_modules/.bin` now leads `PATH` for a package's
@@ -970,13 +976,10 @@ Rules that are load-bearing, not stylistic:
   Truncation is from the **tail**, because a crash line is the last thing a child writes;
   `installFailureText` truncates from the head and must stay that way, since an installer's
   error *leads* its output. Two call sites, two different right answers — do not unify them.
-- **A `program` suite resolves *no* libraries yet, and that is a stated ceiling, not an
-  oversight.** `runProgramSuite` accepts a `libDir` and consumes it exactly as the function envs
-  do (`CLASSPATH` / `NODE_PATH` / `VIRTUAL_ENV` / `CARGO_TARGET_DIR`), but no caller computes one:
-  the run handlers and `runProgramArtifact` both pass none. So a `package` declaring `libs:` and
-  graded by `program` builds without them and fails naming the missing import — a loud failure,
-  never a false green. Closing it means resolving through `ensureLibEnv` at those two call sites,
-  which is where the second resolver would otherwise creep in; do it there, not inside the runner.
+- **A `program` suite resolves the libraries of its own language's registry only** (`resolveProgramLibDir`,
+  called by the run handlers and by `runProgramArtifact`). It builds and runs one entry point, so an
+  install for another registry could only fail a run that never needed it. The resolving stays at
+  those two call sites, never inside `runProgramSuite`, where a second resolver would creep in.
 
 ### Test runner
 

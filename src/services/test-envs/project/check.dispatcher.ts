@@ -9,7 +9,7 @@ import type {
 } from '../../../types/leetcode.types.js';
 import { canonicalJson } from '../../../utils/canonical-json.js';
 import { resolveLangId } from '../../language-map.service.js';
-import type { LibEcosystem } from '../../libs/lib-ecosystem.js';
+import type { LibEcosystem } from '../../../types/languages.js';
 import { runSuite } from '../../leetcode-runner.service.js';
 import { isBatchEnv, testEnvFor } from '../env.registry.js';
 import { runBuildCheck } from './build.check.js';
@@ -185,7 +185,7 @@ function isBootedOutcome(outcome: { ok: boolean }): outcome is { ok: true; port:
  *
  * **Libraries reach the boot (T4.7, VSX-227) through the same `dirs` map
  * `gradeProjectDir` already resolved before any check ran** — forwarded here
- * as `bootOpts.libDirs`, which `bootServer` consumes through `libExecEnv`
+ * as `bootOpts.libDirs`, which `bootServer` consumes through `LibEnvironment.forRun`
  * exactly as a `build` check's own `PATH`/env composition already did. A
  * single-package `package` with an `http` check and `libs: python: [flask]`
  * used to fail naming the missing import; it no longer does. The npm case

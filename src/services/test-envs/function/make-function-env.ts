@@ -1,6 +1,5 @@
 import type { LangId } from '../../../types/languages.js';
-import { ecosystemFor } from '../../libs/lib-ecosystem.js';
-import { libEnvVars } from '../../libs/lib-env.helpers.js';
+import { libEnvironment } from '../../libraries.js';
 import type { EmittedProgram, EnvContext, TestEnv } from '../env.types.js';
 import { parseSentinelLines } from '../sentinel.helpers.js';
 
@@ -49,7 +48,7 @@ export interface FunctionEnvSpec {
 /**
  * The emitted program, extended so the child can find this run's libraries.
  *
- * The consumption seam is environment variables (`libEnvVars`), so for four of
+ * The consumption seam is environment variables (`Ecosystem.variables`), so for four of
  * the five languages the commands and files are untouched and only `env` (and
  * `pathPrepend`, for python) is added. Rust additionally swaps its shape via
  * `spec.withLibs`, because linking a crate is a Cargo project rather than a
@@ -68,11 +67,7 @@ export interface FunctionEnvSpec {
 function withLibraries(
 	spec: FunctionEnvSpec, ctx: EnvContext, libDir: string, base: EmittedProgram,
 ): EmittedProgram {
-	// Every `LangId` has an ecosystem, so the fallback is unreachable — it
-	// exists because `ecosystemFor` takes an arbitrary key, and a cast to
-	// silence that would be the kind of assertion this project refuses.
-	const ecosystem = ecosystemFor(spec.language);
-	const vars = ecosystem === undefined ? { env: {} } : libEnvVars(ecosystem, libDir);
+	const vars = libEnvironment.forLanguage(spec.language, libDir);
 
 	return {
 		...base,

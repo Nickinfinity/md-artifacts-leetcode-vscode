@@ -4,7 +4,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { parseLeetCode } from '../src/services/leetcode-parser.service.js';
 import { renderLibsFor } from '../src/services/test-envs/project/checks.js';
-import { libEnvDir } from '../src/services/libs/lib-cache.service.js';
+import { LibraryRig } from './support/library-rig.js';
+import { ScriptedProcesses, type ProcessCall, type ProcessEffect } from './support/scripted-processes.js';
 import { linkModules } from '../src/services/test-envs/project/modules.linker.js';
 import {
 	gradeProjectDir, resolveProgramLibDir, runProgramArtifact, runProjectChecks,
@@ -20,6 +21,11 @@ import {
  * The render kinds keep their opt-in end-to-end coverage.
  */
 suite('project runner', () => {
+
+	/** A library cache whose installs play `effect` instead of running a tool. */
+	function librariesOf(effect: ProcessEffect) {
+		return new LibraryRig(new ScriptedProcesses(effect)).cache;
+	}
 
 	let runDir: string;
 
@@ -354,8 +360,9 @@ suite('project runner', () => {
 		}
 
 		/** Fake `npm install`: touches no network, just drops one resolvable package into the cache. */
-		function fakeInstall(pkg: string): (file: string, args: string[], cwd: string) => Promise<void> {
-			return async (_file, _args, cwd) => {
+		function fakeInstall(pkg: string): ProcessEffect {
+			return ({ options }) => {
+				const cwd = options.cwd ?? '';
 				const pkgDir = path.join(cwd, 'node_modules', pkg);
 				fs.mkdirSync(pkgDir, { recursive: true });
 				fs.writeFileSync(path.join(pkgDir, 'index.js'), 'module.exports = 42;\n');
@@ -382,7 +389,7 @@ suite('project runner', () => {
 		test('a project declaring libs gets a real node_modules that resolves the declared package', async () => {
 			writeCandidate('export function double(n) { return n * 2; }');
 			const outcomes = await gradeProjectDir(parseLeetCode(artifactWithLibs()), runDir, {
-				installRun: fakeInstall('lodash'),
+				libraries: librariesOf(fakeInstall('lodash')),
 			});
 
 			assert.strictEqual(outcomes[0].passed, true, outcomes[0].detail);
@@ -399,8 +406,8 @@ suite('project runner', () => {
 
 		test('an install failure fails every check with its reason, rather than throwing', async () => {
 			writeCandidate('export function double(n) { return n * 2; }');
-			const failingRun = async (): Promise<void> => { throw new Error('network unreachable'); };
-			const outcomes = await gradeProjectDir(parseLeetCode(artifactWithLibs()), runDir, { installRun: failingRun });
+			const failingRun: ProcessEffect = () => ({ end: 'failed', exitCode: 1, stderr: 'network unreachable' });
+			const outcomes = await gradeProjectDir(parseLeetCode(artifactWithLibs()), runDir, { libraries: librariesOf(failingRun) });
 
 			assert.strictEqual(outcomes.length, 1);
 			assert.strictEqual(outcomes[0].passed, false);
@@ -409,7 +416,8 @@ suite('project runner', () => {
 
 		test('one gradeProjectDir invokes the installer once, under one cache key, for a render check plus a build check', async () => {
 			const calls: { cwd: string }[] = [];
-			const countingRun = async (_file: string, _args: string[], cwd: string): Promise<void> => {
+			const countingRun: ProcessEffect = ({ options }) => {
+				const cwd = options.cwd ?? '';
 				calls.push({ cwd });
 				fs.mkdirSync(path.join(cwd, 'node_modules'), { recursive: true });
 			};
@@ -418,13 +426,13 @@ suite('project runner', () => {
 			fs.writeFileSync(path.join(runDir, 'src/App.jsx'), 'export default function App() { return null; }');
 
 			const parsed = parseLeetCode(multiCheckArtifact());
-			await gradeProjectDir(parsed, runDir, { installRun: countingRun });
+			await gradeProjectDir(parsed, runDir, { libraries: librariesOf(countingRun) });
 
 			assert.strictEqual(calls.length, 1, 'the installer must run exactly once per grading run — two calls means two cache keys');
 			// The install builds in `<key>.tmp-<pid>` and is renamed into place,
 			// so the cwd is a sibling of the key rather than the key itself —
 			// what matters is that it is *this* key's sibling and no other.
-			const expectedKey = libEnvDir('pnpm', renderLibsFor(['lodash@^4.17.21']));
+			const expectedKey = LibraryRig.folder('pnpm', renderLibsFor(['lodash@^4.17.21']));
 			assert.ok(calls[0].cwd.startsWith(expectedKey), `${calls[0].cwd} is not under ${expectedKey}`);
 		});
 
@@ -437,7 +445,8 @@ suite('project runner', () => {
 		 */
 		test('a python list resolves from pip, and never joins the npm set', async () => {
 			const calls: { cwd: string }[] = [];
-			const countingRun = async (_file: string, _args: string[], cwd: string): Promise<void> => {
+			const countingRun: ProcessEffect = ({ options }) => {
+				const cwd = options.cwd ?? '';
 				calls.push({ cwd });
 				fs.mkdirSync(path.join(cwd, 'node_modules'), { recursive: true });
 				fs.mkdirSync(path.join(cwd, 'bin'), { recursive: true });
@@ -446,10 +455,10 @@ suite('project runner', () => {
 
 			writeCandidate('export function double(n) { return n * 2; }');
 			const parsed = parseLeetCode(artifactWithMultiLangLibs());
-			await gradeProjectDir(parsed, runDir, { installRun: countingRun });
+			await gradeProjectDir(parsed, runDir, { libraries: librariesOf(countingRun) });
 
-			const npmKey = libEnvDir('pnpm', ['lodash@^4.17.21']);
-			const pipKey = libEnvDir('pip', ['requests>=2']);
+			const npmKey = LibraryRig.folder('pnpm', ['lodash@^4.17.21']);
+			const pipKey = LibraryRig.folder('pip', ['requests>=2']);
 			assert.ok(calls.some(c => c.cwd.startsWith(npmKey)), 'the npm set must still install');
 			assert.ok(calls.some(c => c.cwd.startsWith(pipKey)), 'the python set must install from pip');
 			assert.strictEqual(
@@ -470,15 +479,16 @@ suite('project runner', () => {
 		 */
 		test('an http check gets its ecosystem installed, before any check is dispatched', async () => {
 			const calls: { cwd: string }[] = [];
-			const countingRun = async (_file: string, _args: string[], cwd: string): Promise<void> => {
+			const countingRun: ProcessEffect = ({ options }) => {
+				const cwd = options.cwd ?? '';
 				calls.push({ cwd });
 				fs.mkdirSync(path.join(cwd, 'bin'), { recursive: true });
 				fs.writeFileSync(path.join(cwd, 'bin', 'python3'), '', 'utf-8');
 			};
 
-			const outcomes = await gradeProjectDir(parseLeetCode(httpArtifact()), runDir, { installRun: countingRun });
+			const outcomes = await gradeProjectDir(parseLeetCode(httpArtifact()), runDir, { libraries: librariesOf(countingRun) });
 
-			assert.ok(calls.some(c => c.cwd.startsWith(libEnvDir('pip', ['requests>=2']))),
+			assert.ok(calls.some(c => c.cwd.startsWith(LibraryRig.folder('pip', ['requests>=2']))),
 				'the booted package\'s ecosystem must install: ' + JSON.stringify(calls));
 			assert.strictEqual(outcomes.length, 1);
 			assert.strictEqual(outcomes[0].passed, false);
@@ -491,8 +501,8 @@ suite('project runner', () => {
 		 * reporting an empty, green suite is the false-green shape.
 		 */
 		test('an http check naming an undeclared package fails by name, and boots nothing', async () => {
-			const noop = async (): Promise<void> => { /* no install needed to reach the dispatch */ };
-			const outcomes = await gradeProjectDir(parseLeetCode(httpArtifact()), runDir, { installRun: noop });
+			const noop: ProcessEffect = () => { /* no install needed to reach the dispatch */ };
+			const outcomes = await gradeProjectDir(parseLeetCode(httpArtifact()), runDir, { libraries: librariesOf(noop) });
 
 			assert.strictEqual(outcomes.length, 1);
 			assert.strictEqual(outcomes[0].passed, false);
@@ -605,7 +615,7 @@ suite('project runner', () => {
 	// as the `call` envs do, but nothing computed one — a `package` declaring
 	// `libs:` and graded by `program` built without them and failed naming the
 	// missing import. `resolveProgramLibDir` closes it by reusing the same
-	// `installSetsFor` / `ensureLibEnv` resolution `gradeProjectDir` already
+	// `installSetsFor` / `LibCache.resolve` resolution `gradeProjectDir` already
 	// runs for a check-graded tree.
 	suite('resolveProgramLibDir — the program suite\'s missing lib resolver (C24)', () => {
 
@@ -624,7 +634,8 @@ suite('project runner', () => {
 		});
 
 		/** Fakes `pnpm add --dir <cwd> <specs>` — creates one `node_modules/<pkg>` per spec, never touches the network. */
-		async function fakePnpmInstall(_file: string, args: string[], cwd: string): Promise<void> {
+		function pnpmEffect({ args, options }: ProcessCall): void {
+			const cwd = options.cwd ?? '';
 			fs.mkdirSync(path.join(cwd, 'node_modules'), { recursive: true });
 			for (const spec of args.filter(a => !a.startsWith('-') && a !== 'add' && a !== cwd)) {
 				const name = spec.split('@').filter(Boolean)[0];
@@ -674,10 +685,10 @@ suite('project runner', () => {
 
 		test('an artifact declaring libs resolves the cache directory for its own language', async () => {
 			const parsed = parseLeetCode(probeArtifact(LIBS_BLOCK));
-			const resolved = await resolveProgramLibDir(parsed, 'javascript', fakePnpmInstall);
+			const resolved = await resolveProgramLibDir(parsed, 'javascript', librariesOf(pnpmEffect));
 
 			assert.ok(resolved.ok, JSON.stringify(resolved));
-			assert.strictEqual(resolved.libDir, libEnvDir('pnpm', ['left-pad@^1.3.0']));
+			assert.strictEqual(resolved.libDir, LibraryRig.folder('pnpm', ['left-pad@^1.3.0']));
 		});
 
 		/**
@@ -697,16 +708,18 @@ suite('project runner', () => {
 		test('only the program\'s own ecosystem is installed — an unrelated one is never attempted', async () => {
 			const parsed = parseLeetCode(probeArtifact(MULTI_LIBS_BLOCK));
 			const seen: string[] = [];
-			const refusingNonPnpm = async (file: string, args: string[], cwd: string): Promise<void> => {
+			const refusingNonPnpm: ProcessEffect = async call => {
+				const { program: file, args } = call;
 				seen.push(file);
-				if (!args.includes('add')) { throw new Error(`installed an ecosystem the program cannot run: ${file}`); }
-				await fakePnpmInstall(file, args, cwd);
+				if (!args.includes('add')) { return { end: 'failed', exitCode: 1, stderr: `installed an ecosystem the program cannot run: ${file}` }; }
+				pnpmEffect(call);
+				return undefined;
 			};
 
-			const resolved = await resolveProgramLibDir(parsed, 'javascript', refusingNonPnpm);
+			const resolved = await resolveProgramLibDir(parsed, 'javascript', librariesOf(refusingNonPnpm));
 
 			assert.ok(resolved.ok, `an unconsumed ecosystem was installed — ${JSON.stringify(resolved)}`);
-			if (resolved.ok) { assert.strictEqual(resolved.libDir, libEnvDir('pnpm', ['left-pad@^1.3.0'])); }
+			if (resolved.ok) { assert.strictEqual(resolved.libDir, LibraryRig.folder('pnpm', ['left-pad@^1.3.0'])); }
 			assert.ok(
 				!seen.some(file => /python|pip/.test(file)),
 				`the python ecosystem must never be reached, saw: ${seen.join(', ')}`,
@@ -715,8 +728,8 @@ suite('project runner', () => {
 
 		test('an install failure is reported by name, not silently dropped', async () => {
 			const parsed = parseLeetCode(probeArtifact(LIBS_BLOCK));
-			const failing = async (): Promise<void> => { throw new Error('registry unreachable'); };
-			const resolved = await resolveProgramLibDir(parsed, 'javascript', failing);
+			const failing: ProcessEffect = () => ({ end: 'failed', exitCode: 1, stderr: 'registry unreachable' });
+			const resolved = await resolveProgramLibDir(parsed, 'javascript', librariesOf(failing));
 
 			assert.strictEqual(resolved.ok, false);
 			if (!resolved.ok) { assert.match(resolved.reason, /registry unreachable/); }
@@ -732,10 +745,10 @@ suite('project runner', () => {
 		 */
 		test('runProgramArtifact wires the resolved libDir into the child\'s environment', async () => {
 			const parsed = parseLeetCode(probeArtifact(LIBS_BLOCK));
-			const results = await runProgramArtifact(parsed, { withSolutions: false, installRun: fakePnpmInstall });
+			const results = await runProgramArtifact(parsed, { withSolutions: false, libraries: librariesOf(pnpmEffect) });
 
 			assert.strictEqual(results.length, 1, JSON.stringify(results));
-			const expectedNodePath = path.join(libEnvDir('pnpm', ['left-pad@^1.3.0']), 'node_modules');
+			const expectedNodePath = path.join(LibraryRig.folder('pnpm', ['left-pad@^1.3.0']), 'node_modules');
 			assert.strictEqual(results[0].actual, JSON.stringify(expectedNodePath), JSON.stringify(results[0]));
 		});
 	});

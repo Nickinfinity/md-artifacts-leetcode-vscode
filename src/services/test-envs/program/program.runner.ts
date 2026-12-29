@@ -7,7 +7,7 @@ import type { ParsedLeetCode, TestCase, TestResult } from '../../../types/leetco
 import { resolveLangId } from '../../language-map.service.js';
 import { collectResults, errorResult } from '../../leetcode-runner.helpers.js';
 import type { ProgramConfig } from '../../program-config.helpers.js';
-import type { CaseOutcome } from '../env.types.js';
+import type { CaseOutcome } from '../../../grading/sentinel-protocol.js';
 import { serializeProgramInput } from './input-channel.js';
 import { programSuiteTimeout, type ProgramEnv, type ProgramPlan } from './make-program-env.js';
 import { LEET_OUT_ENV_VAR, mintOutChannelPath, readOutChannel } from './out-channel.js';

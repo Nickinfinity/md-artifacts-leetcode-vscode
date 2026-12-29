@@ -1,24 +1,6 @@
+import type { CaseOutcome } from '../../grading/sentinel-protocol.js';
 import type { ParsedLeetCode, TestCase, TestTypeId } from '../../types/leetcode.types.js';
 import type { LeetcodeTypeId } from '../../types/leetcode-type.js';
-
-/**
- * One test case's outcome, as reported by the generated program over stdout.
- *
- * Exactly one of `actual` / `error` is set. `actual` is already canonical JSON
- * (see `canonicalJson`) — the env is responsible for emitting it that way from
- * inside the target language, so the extension never has to re-parse a
- * language-specific value representation.
- */
-export interface CaseOutcome {
-	/** Zero-based index into the suite that was emitted */
-	index: number;
-	/** Canonical JSON of the function's return value */
-	actual?: string;
-	/** Message of whatever the solver's code threw / raised */
-	error?: string;
-	/** Wall-clock time for this case, in milliseconds, as measured in-process */
-	ms: number;
-}
 
 /**
  * Everything a test environment needs to emit one runnable program.

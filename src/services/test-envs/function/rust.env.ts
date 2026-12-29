@@ -2,9 +2,8 @@ import { createHash } from 'node:crypto';
 import * as path from 'node:path';
 import { LEET_SENTINEL } from '../../../types/constants.js';
 import { escapeRe } from '../../../utils/regex.helpers.js';
-import { renderCargoToml } from '../../libs/cargo.installer.js';
-import { parseCargoSpec } from '../../libs/lib-spec.helpers.js';
-import type { CargoLibSpec } from '../../libs/lib-ecosystem.js';
+import { CargoGrammar, type CargoLibSpec } from '../../../libs/cargo/cargo-grammar.js';
+import { CargoManifest } from '../../../libs/cargo/cargo-manifest.js';
 import { jsonToLiteral } from '../../leetcode-codegen.service.js';
 import { functionNameFor } from '../../leetcode-parser.service.js';
 import type { EmittedProgram, EnvContext } from '../env.types.js';
@@ -24,6 +23,9 @@ function topLevelFnRe(fn: string): RegExp {
 function leadingFnRe(fn: string): RegExp {
 	return new RegExp(String.raw`^fn\s+${escapeRe(fn)}\b`, 'gm');
 }
+
+const grammar = new CargoGrammar();
+const manifest = new CargoManifest();
 
 /**
  * A legal Rust identifier — what `functionNameFor` must return before it is
@@ -115,13 +117,13 @@ function runPackageName(libDir: string, ctx: EnvContext): string {
  */
 function cargoProgram(ctx: EnvContext, libDir: string): Partial<EmittedProgram> {
 	const specs = (ctx.parsed.libs?.rust ?? []).flatMap((raw): CargoLibSpec[] => {
-		const parsed = parseCargoSpec(raw);
+		const parsed = grammar.parse(raw);
 		return parsed.ok ? [parsed.spec] : [];
 	});
 
 	return {
 		files: [
-			{ name: 'Cargo.toml', content: renderCargoToml(runPackageName(libDir, ctx), specs) },
+			{ name: 'Cargo.toml', content: manifest.render(runPackageName(libDir, ctx), specs) },
 			{ name: path.join('src', 'solution.rs'), content: candidateContent(ctx) },
 			{ name: path.join('src', 'main.rs'), content: runnerSource(ctx) },
 		],

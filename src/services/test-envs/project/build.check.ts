@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { BuildCheck, ProjectCheckOutcome } from '../../../types/leetcode.types.js';
-import type { LibEcosystem } from '../../libs/lib-ecosystem.js';
-import { libExecEnv } from '../../libs/lib-env.helpers.js';
+import type { LibEcosystem } from '../../../types/languages.js';
+import { libEnvironment } from '../../libraries.js';
 import { resolveContained } from './files.writer.js';
 
 const execFileAsync = promisify(execFile);
@@ -62,7 +62,7 @@ export async function runBuildCheck(
 	// ponytail: POSIX-only. libuv resolves PATH from the child's own environ
 	// before execvp, so prepending here reaches `execFile`'s lookup. On Windows,
 	// `process.env` is case-insensitive for property access but the object
-	// spread inside `libExecEnv` produces a plain case-sensitive object, so the
+	// spread inside `LibEnvironment.forRun` produces a plain case-sensitive object, so the
 	// child would receive both the original `Path` and this prepended `PATH` as
 	// two distinct keys — which spelling wins is unspecified there. `.bin`
 	// entries are also `.cmd` shims `execFile` cannot run without a shell, so
@@ -71,7 +71,7 @@ export async function runBuildCheck(
 	// A declared toolchain first (`<venv>/bin`), then the run's own linked
 	// `.bin`, then whatever the parent had — so `['pytest', '-q']` and
 	// `['tsc']` both resolve the version this exercise declared.
-	const env = libExecEnv(libDirs, runDir);
+	const env = libEnvironment.forRun(libDirs, runDir);
 
 	try {
 		const { stdout } = await execFileAsync(command, args, { cwd, env, timeout: BUILD_TIMEOUT_MS });

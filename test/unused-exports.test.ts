@@ -10,7 +10,6 @@ const ALLOWED: readonly string[] = [
 	'src/ports/vs-editor-tabs.ts#VsEditorTabs',                      // W8
 	'src/ports/vs-file-store.ts#VsFileStore',                        // W7
 	'src/ports/vs-folder-prompt.ts#VsFolderPrompt',                  // W9
-	'src/process/node-process-runner.ts#NodeProcessRunner',          // W3
 	'src/services/leetcode-parser.service.ts#defaultPracticeConfig', // W13
 	'src/services/leetcode-parser.service.ts#defaultTestConfig',     // W13
 	'src/services/yaml-cases.helpers.ts#emitYamlCases',              // W13

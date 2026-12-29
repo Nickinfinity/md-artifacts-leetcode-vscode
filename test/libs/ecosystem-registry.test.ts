@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
-import { ecosystemFor } from '../src/services/libs/lib-ecosystem.js';
-import { LANGUAGES, LANG_IDS } from '../src/types/languages.js';
+import { LANG_IDS, LANGUAGES, type LibEcosystem } from '../../src/types/languages.js';
+import { LibraryRig } from '../support/library-rig.js';
 
 /**
  * Unit tests for the one authority answering "which registry serves this
@@ -13,6 +13,9 @@ import { LANGUAGES, LANG_IDS } from '../src/types/languages.js';
  * ecosystem.
  */
 suite('lib-ecosystem', () => {
+
+	const registry = new LibraryRig().ecosystems;
+	const ecosystemFor = (language: string): LibEcosystem | undefined => registry.forLanguage(language)?.id;
 
 	suite('ecosystemFor', () => {
 

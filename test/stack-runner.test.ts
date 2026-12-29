@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { PackageSpec } from '../src/types/leetcode.types.js';
-import type { LibEcosystem } from '../src/services/libs/lib-ecosystem.js';
+import type { LibEcosystem } from '../src/types/languages.js';
 import { bootStack } from '../src/services/test-envs/stack/stack.runner.js';
 import { createGroupRegistry } from '../src/services/test-envs/http/server.lifecycle.js';
 

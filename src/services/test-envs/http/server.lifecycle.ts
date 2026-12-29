@@ -1,8 +1,8 @@
 import { spawn as spawnProcess, type ChildProcess } from 'node:child_process';
 import * as net from 'node:net';
 import type { PackageSpec } from '../../../types/leetcode.types.js';
-import type { LibEcosystem } from '../../libs/lib-ecosystem.js';
-import { libExecEnv } from '../../libs/lib-env.helpers.js';
+import type { LibEcosystem } from '../../../types/languages.js';
+import { libEnvironment } from '../../libraries.js';
 import { isSafeExposeName } from '../../packages-parser.helpers.js';
 import { resolveContained } from '../project/files.writer.js';
 
@@ -512,9 +512,7 @@ export interface BootOptions {
 	/** A session's registry, when this boot should be torn down by `endChallenge()` too (S12). Omit for a boot with no session (e.g. a direct unit test). */
 	readonly registry?: BootedGroupRegistry;
 	/**
-	 * Overrides the internal `:0`-bind port minter. A test-only seam — the
-	 * same shape as `RunArgv` in `lib-ecosystem.ts`, "the seam every
-	 * installer test observes instead of the network" — that lets a test
+	 * Overrides the internal `:0`-bind port minter. A test-only seam that lets a test
 	 * force the exact port TOCTOU race S13 defends against (an impostor
 	 * already listening on the port a real bind would otherwise have picked)
 	 * without depending on OS scheduling to win that race. Production
@@ -545,7 +543,7 @@ export interface BootOptions {
 	/**
 	 * Resolved library cache per ecosystem for this run (T4.7, VSX-227) — the
 	 * same `dirs` map `gradeProjectDir` already computes before booting
-	 * anything. Consumed through {@link libExecEnv}, the one authority a
+	 * anything. Consumed through `LibEnvironment.forRun`, the one authority a
 	 * `build` check's own `PATH`/env composition already used: `VIRTUAL_ENV`,
 	 * `CLASSPATH`, `CARGO_TARGET_DIR`, `NODE_PATH` land in the child's
 	 * environment and each ecosystem's own `bin` (a venv's, say) joins `PATH`
@@ -566,7 +564,7 @@ interface AttemptResult {
 
 /**
  * Compose a booted child's environment (C31, item 5; libs T4.7/VSX-227):
- * start from {@link libExecEnv} (this run's `VIRTUAL_ENV`/`CLASSPATH`/
+ * start from `LibEnvironment.forRun` (this run's `VIRTUAL_ENV`/`CLASSPATH`/
  * `CARGO_TARGET_DIR`/`NODE_PATH` and `PATH`, layered over the *inherited*
  * `process.env` — the extension's own trusted composition, never
  * artifact-influenced), then assign `extra`'s entries **individually**, each
@@ -578,7 +576,7 @@ interface AttemptResult {
  * `extra` can never legitimately name a library-seam variable:
  * `isSafeExposeName` denies `VIRTUAL_ENV`/`CLASSPATH`/`CARGO_TARGET_DIR`/
  * `NODE_PATH` via `LIB_SEAM_VARS` (`packages-parser.helpers.ts`), derived from
- * this same `libEnvVars` — so the trusted half set by `libExecEnv` can never
+ * this same `Ecosystem.variables` — so the trusted half set by `LibEnvironment.forRun` can never
  * be shadowed by the untrusted half, by construction, independent of
  * assignment order.
  *
@@ -588,7 +586,7 @@ interface AttemptResult {
  *   this package has one; `undefined` for a package with none.
  * @param libDirs - Resolved library cache per ecosystem for this run; empty
  *   for a run that declares no `libs:`.
- * @param runDir  - Absolute run directory, so `libExecEnv` can put its
+ * @param runDir  - Absolute run directory, so `LibEnvironment.forRun` can put its
  *   `node_modules/.bin` on `PATH` (C36).
  * @returns The full environment to spawn the child with.
  *
@@ -600,7 +598,7 @@ function composeChildEnv(
 	port: number, extra: Readonly<Record<string, string>> | undefined,
 	libDirs: ReadonlyMap<LibEcosystem, string> | undefined, runDir: string,
 ): NodeJS.ProcessEnv {
-	const env: NodeJS.ProcessEnv = libExecEnv(libDirs, runDir);
+	const env: NodeJS.ProcessEnv = libEnvironment.forRun(libDirs, runDir);
 	for (const [key, value] of Object.entries(extra ?? {})) {
 		if (isSafeExposeName(key)) { env[key] = value; }
 	}

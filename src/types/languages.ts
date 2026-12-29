@@ -7,7 +7,12 @@
  * sensible `languageId` and file extension). A language is a `LangId` only when
  * a solver can Solve It → Run Tests → Submit in it end to end.
  */
-import type { LibEcosystem } from '../services/libs/lib-ecosystem.js';
+
+/**
+ * The package registry that resolves an exercise's `libs:`, named after the tool that is run: `pnpm`,
+ * not `npm`, although the packages come from registry.npmjs.org.
+ */
+export type LibEcosystem = 'pnpm' | 'pip' | 'cargo' | 'maven';
 
 export type LangId = 'java' | 'python' | 'javascript' | 'rust' | 'typescript';
 
@@ -36,7 +41,7 @@ export interface LanguageConfig {
 	 * Lives here rather than in a parallel `LANG_ECOSYSTEM` map, because a
 	 * second table naming the same languages is drift waiting to happen —
 	 * this registry is already the one authority for runnable-language
-	 * metadata. Read it through `ecosystemFor`, never by indexing a raw key.
+	 * metadata. Read it through `EcosystemRegistry`, never by indexing a raw key.
 	 */
 	readonly ecosystem: LibEcosystem;
 }

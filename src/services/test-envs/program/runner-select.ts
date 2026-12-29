@@ -56,9 +56,9 @@ const JAVA_DEPS_SUBDIR = 'target/deps';
  * `pom.xml`.
  *
  * **Libraries do not, on their own, select Maven.** `libs:` is already
- * resolved *before* a runner is ever selected: `maven.installer.ts` runs
+ * resolved *before* a runner is ever selected: `MavenInstaller` runs
  * this exact `dependency:copy-dependencies` goal into the **shared cache**,
- * and `lib-env.helpers.ts` exposes the result as `CLASSPATH=<cache>/jars/*:.`.
+ * and `MavenEcosystem.variables` exposes the result as `CLASSPATH=<cache>/jars/*:.`.
  * Re-running that resolve inside the run directory would be a second
  * dependency authority for the same coordinates — a second cold Maven
  * resolve per exercise, the opposite of P4's lightest-thing-that-works, and
@@ -89,7 +89,7 @@ const JAVA_DEPS_SUBDIR = 'target/deps';
  * which would be a second path authority (S8).
  *
  * The manifest build runs Maven's own `dependency:copy-dependencies` goal —
- * the same goal `mavenInstaller` uses, here into a fixed `target/deps` next
+ * the same goal `MavenInstaller` uses, here into a fixed `target/deps` next
  * to the artifact's *own* `pom.xml` — so `run` is a plain, fast `java`
  * invocation that never re-invokes `mvn` (P1): the build pays for
  * dependency resolution once, the run step just loads a classpath.

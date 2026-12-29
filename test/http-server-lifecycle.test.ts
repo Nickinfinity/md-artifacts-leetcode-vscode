@@ -5,7 +5,7 @@ import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { PackageSpec } from '../src/types/leetcode.types.js';
-import type { LibEcosystem } from '../src/services/libs/lib-ecosystem.js';
+import type { LibEcosystem } from '../src/types/languages.js';
 import { classifyStarterFailure } from '../src/services/exercise-verify/starter-red.helpers.js';
 import {
 	assertMintedPortSafe,

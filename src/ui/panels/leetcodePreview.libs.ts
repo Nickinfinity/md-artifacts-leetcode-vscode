@@ -1,5 +1,5 @@
 import { Html } from 'md-artifacts-client-lib-ts/html';
-import { ecosystemFor } from '../../services/libs/lib-ecosystem.js';
+import { ecosystems } from '../../services/libraries.js';
 import { resolveLangId } from '../../services/language-map.service.js';
 import type { ParsedLeetCode } from '../../types/leetcode.types.js';
 
@@ -31,7 +31,7 @@ export function renderLibChips(parsed: ParsedLeetCode): string {
 
 	const blocks = entries.map(([language, specs]) => {
 		const langId = resolveLangId(language);
-		const registry = ecosystemFor(langId);
+		const registry = ecosystems.forLanguage(langId)?.id;
 		const chips = specs.map(spec => `<span class="lib-chip">${html.escape(spec)}</span>`).join('');
 		const label = registry === undefined ? 'libraries' : `${html.escape(registry)} libraries`;
 		return [

@@ -11,7 +11,7 @@
  *
  * Deliberately text-pattern matching, not a second table of error strings:
  * every pattern below is the literal shape a real infrastructure failure in
- * this codebase already produces (`lib-cache.service.ts`'s `reasonFor`, the
+ * this codebase already produces (`LibCache`'s reasons, the
  * four installers' `missingTool` sentences, `program.runner.ts`'s
  * `compilation timed out`, `runProgramArtifact`'s `program: …` one-element
  * "never ran" reasons, `server.lifecycle.ts`'s boot-readiness timeout) plus —
@@ -67,7 +67,7 @@ const INFRASTRUCTURE_PATTERNS: readonly RegExp[] = [
 	// classifies it infrastructure rather than widening the exclusion further.
 	/Cannot find module '[^'./]/,
 	/MODULE_NOT_FOUND/,
-	// `lib-cache.service.ts`'s `reasonFor`: an install subprocess failed, or
+	// `LibCache`: an install subprocess failed, or
 	// the ecosystem has no registered installer at all.
 	/install failed:/,
 	/no installer for/,

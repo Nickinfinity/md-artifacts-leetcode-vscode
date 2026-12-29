@@ -1,12 +1,15 @@
+import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { Html } from 'md-artifacts-client-lib-ts/html';
 import { resolveStarterCode } from '../src/services/exercise-file.helpers.js';
-import { cargoInstaller, renderCargoToml } from '../src/services/libs/cargo.installer.js';
-import type { LibEcosystem, LibInstaller, ParsedLibSpec, RunArgv } from '../src/services/libs/lib-ecosystem.js';
-import { mavenInstaller, renderPomXml } from '../src/services/libs/maven.installer.js';
-import { pipInstaller } from '../src/services/libs/pip.installer.js';
-import { pnpmInstaller } from '../src/services/libs/pnpm.installer.js';
+import { CargoManifest } from '../src/libs/cargo/cargo-manifest.js';
+import type { Ecosystem } from '../src/libs/ecosystem.js';
+import type { ParsedLibSpec } from '../src/libs/lib-spec-grammar.js';
+import { CargoGrammar } from '../src/libs/cargo/cargo-grammar.js';
+import { MavenGrammar } from '../src/libs/maven/maven-grammar.js';
+import { MavenPom } from '../src/libs/maven/maven-pom.js';
 import type { EmittedProgram, TestEnv } from '../src/services/test-envs/env.types.js';
 import { javaFunctionEnv } from '../src/services/test-envs/function/java.env.js';
 import { javascriptFunctionEnv } from '../src/services/test-envs/function/javascript.env.js';
@@ -16,8 +19,11 @@ import { typescriptFunctionEnv } from '../src/services/test-envs/function/typesc
 import { serializeProgramInput } from '../src/services/test-envs/program/input-channel.js';
 import { PROGRAM_ENVS, type ProgramPlan } from '../src/services/test-envs/program/make-program-env.js';
 import { renderRunnerSource, type RenderCase } from '../src/services/test-envs/project/render.driver.js';
-import { LANG_IDS, type LangId } from '../src/types/languages.js';
+import { LANG_IDS, type LangId, type LibEcosystem } from '../src/types/languages.js';
 import type { ProgramChannel, ProgramConfig } from '../src/types/leetcode.types.js';
+import { GrammarExpectations } from './support/grammar-expectations.js';
+import { LibraryRig } from './support/library-rig.js';
+import { ScriptedProcesses } from './support/scripted-processes.js';
 import { ExerciseBuilder } from './support/exercise-builder.js';
 import { Golden } from './support/golden.js';
 
@@ -133,40 +139,31 @@ class ProgramText {
 	}
 
 	/**
-	 * @param install - One installer bound to its specs.
-	 * @param dir     - Real scratch folder the installer may write into.
+	 * @param id  - Registry.
+	 * @param raws - Entries to install.
+	 * @param dir - Real scratch folder the installer may write into.
 	 * @returns Each recorded call: program, arguments, folder and the variables it added.
 	 *
 	 * @example
-	 * await ProgramText.calls(INSTALLS.pnpm, dir);
+	 * await ProgramText.calls('pnpm', ['react'], dir);
 	 */
-	static async calls(install: Install, dir: string): Promise<string> {
-		const calls: object[] = [];
-		const run: RunArgv = async (file, args, cwd, env) => {
-			const added = Object.entries(env ?? {}).filter(([name, value]) => value !== process.env[name]);
-			calls.push({ program: file, args, folder: cwd, added: Object.fromEntries(added) });
-		};
-		await install(dir, run);
+	static async calls(id: LibEcosystem, raws: readonly string[], dir: string): Promise<string> {
+		const processes = new ScriptedProcesses();
+		const ecosystem = new LibraryRig(processes).ecosystems.get(id);
+		assert.ok(ecosystem, id);
+		await ecosystem.installer.install(dir, ProgramText.accepted(ecosystem, raws));
+		const calls = processes.calls.map(({ program, args, options }) => {
+			const added = Object.entries(options.env ?? {}).filter(([name, value]) => value !== process.env[name]);
+			return { program, args, folder: options.cwd, added: Object.fromEntries(added) };
+		});
 		return `${JSON.stringify(calls, null, 2)}\n`;
 	}
 
-	/** @returns The raw specs through the installer's own grammar. @example ProgramText.specs(pipInstaller, ['numpy']); */
-	static specs<S extends ParsedLibSpec>(installer: LibInstaller<S>, raws: readonly string[]): S[] {
-		return raws.map(raw => {
-			const result = installer.parseSpec(raw);
-			if (!result.ok) { throw new Error(result.reason); }
-			return result.spec;
-		});
-	}
-
-	/** @returns The installer bound to its specs. @example ProgramText.install(pipInstaller, ['numpy']); */
-	static install<S extends ParsedLibSpec>(installer: LibInstaller<S>, raws: readonly string[]): Install {
-		return (dir, run) => installer.install(dir, ProgramText.specs(installer, raws), run);
+	/** @returns The raw specs through the registry's own grammar. @example ProgramText.accepted(pip, ['numpy']); */
+	private static accepted(ecosystem: Ecosystem, raws: readonly string[]): ParsedLibSpec[] {
+		return new GrammarExpectations(ecosystem.grammar).specs(raws);
 	}
 }
-
-/** One installer bound to the specs it is asked to install. */
-type Install = (dir: string, run: RunArgv) => Promise<void>;
 
 suite('golden: generated programs', () => {
 	const golden = new Golden('programs');
@@ -200,13 +197,14 @@ suite('golden: generated programs', () => {
 	});
 
 	test('golden: Cargo.toml', () => {
-		const specs = ProgramText.specs(cargoInstaller, ['serde@^1+derive+std', 'rand']);
-		golden.matches('Cargo.toml', renderCargoToml('leet_warm', specs));
+		const specs = new GrammarExpectations(new CargoGrammar()).specs(['serde@^1+derive+std', 'rand']);
+		golden.matches('Cargo.toml', new CargoManifest().render('leet_warm', specs));
 	});
 
 	test('golden: pom.xml', () => {
-		const specs = ProgramText.specs(mavenInstaller, ['com.google.guava:guava:33.3.1-jre', 'org.x:y:1.0:jar:sources']);
-		golden.matches('pom.xml', renderPomXml(specs));
+		const specs = new GrammarExpectations(new MavenGrammar())
+			.specs(['com.google.guava:guava:33.3.1-jre', 'org.x:y:1.0:jar:sources']);
+		golden.matches('pom.xml', new MavenPom(new Html()).render(specs));
 	});
 
 	suite('installer calls', () => {
@@ -214,16 +212,16 @@ suite('golden: generated programs', () => {
 		setup(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'golden-install-')); });
 		teardown(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
-		const installs: Record<LibEcosystem, Install> = {
-			pnpm: ProgramText.install(pnpmInstaller, ['react@^19.0.0', '@types/node']),
-			pip: ProgramText.install(pipInstaller, ['numpy>=2,<3', 'requests[socks]==2.32.3']),
-			cargo: ProgramText.install(cargoInstaller, ['serde@^1+derive', 'rand']),
-			maven: ProgramText.install(mavenInstaller, ['com.google.guava:guava:33.3.1-jre']),
+		const installs: Record<LibEcosystem, readonly string[]> = {
+			pnpm: ['react@^19.0.0', '@types/node'],
+			pip: ['numpy>=2,<3', 'requests[socks]==2.32.3'],
+			cargo: ['serde@^1+derive', 'rand'],
+			maven: ['com.google.guava:guava:33.3.1-jre'],
 		};
 
-		for (const [ecosystem, install] of Object.entries(installs)) {
+		for (const ecosystem of ['pnpm', 'pip', 'cargo', 'maven'] as const) {
 			test(`golden: ${ecosystem} calls`, async () => {
-				const text = await ProgramText.calls(install, dir);
+				const text = await ProgramText.calls(ecosystem, installs[ecosystem], dir);
 				new Golden('programs', raw => raw.replaceAll(dir, LIB_DIR)).matches(`${ecosystem}-calls.json`, text);
 			});
 		}

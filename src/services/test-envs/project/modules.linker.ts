@@ -128,7 +128,7 @@ async function linkScopeChildren(cacheModules: string, runModules: string, name:
  *
  * A `build` check spawns its toolchain with `cwd = runDir`; Node/`tsc`/`vite`
  * resolve `node_modules` by walking **up** from `cwd`, and the shared cache
- * (keyed on ecosystem + lib set, resolved once by `ensureLibEnv`) is not an ancestor
+ * (keyed on ecosystem + lib set, resolved once by `LibCache`) is not an ancestor
  * of `runDir` — so without this, resolution fails even though the packages
  * are on disk. Node resolves a symlink to its realpath before walking up for
  * transitive dependencies, so `runDir/node_modules/react` still finds react's
@@ -177,14 +177,14 @@ async function linkScopeChildren(cacheModules: string, runModules: string, name:
  *                   single-package artifact, or one sub-package directory for
  *                   a `stack`.
  * @param cacheDir - Absolute path of the shared cache for this lib set
- *                   (`libEnvDir('pnpm', libs)`); its `node_modules` must already exist.
+ *                   (`libCache.folder('pnpm', libs)`); its `node_modules` must already exist.
  * @returns Nothing. Throws on failure — the caller (`runProjectChecks`) already
  *          catches and maps a throw onto every check red with the reason.
  * @throws Error when `<cacheDir>/node_modules` does not exist or is unreadable,
  *         or when `runDir` or `<runDir>/node_modules` already exists as a symlink.
  *
  * @example
- * await linkModules('/tmp/leet-project-abc', libEnvDir('pnpm', ['react@^19.0.0']));
+ * await linkModules('/tmp/leet-project-abc', libCache.folder('pnpm', ['react@^19.0.0']));
  */
 export async function linkModules(runDir: string, cacheDir: string): Promise<void> {
 	// `runDir` itself is checked too, not only `runModules` below: for a `stack`

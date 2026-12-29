@@ -4,8 +4,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { gradeProjectDir } from '../src/services/test-envs/project/project.runner.js';
 import { parseLeetCode } from '../src/services/leetcode-parser.service.js';
-import { libEnvDir } from '../src/services/libs/lib-cache.service.js';
-import { libEnvVars, mergeLibEnvVars } from '../src/services/libs/lib-env.helpers.js';
+import { LibraryRig } from './support/library-rig.js';
+import { ScriptedProcesses, type ProcessEffect } from './support/scripted-processes.js';
 
 /**
  * `project` grading with more than one registry in play.
@@ -35,20 +35,21 @@ suite('project libs — one install per ecosystem', () => {
 
 	/** Records installs and fakes each ecosystem's product, so warm probes pass. */
 	function spy() {
-		const calls: { file: string; cwd: string }[] = [];
-		return {
-			calls,
-			run: async (file: string, args: string[], cwd: string): Promise<void> => {
-				calls.push({ file, cwd });
-				fs.mkdirSync(path.join(cwd, 'node_modules'), { recursive: true });
-				for (const spec of args.filter(a => !a.startsWith('-') && a !== 'add' && a !== cwd)) {
-					const name = spec.split('@').filter(Boolean)[0].split(/[<>=[]/)[0];
-					fs.mkdirSync(path.join(cwd, 'node_modules', name), { recursive: true });
-				}
-				fs.mkdirSync(path.join(cwd, 'bin'), { recursive: true });
-				fs.writeFileSync(path.join(cwd, 'bin', 'python3'), '', 'utf-8');
-			},
-		};
+		return new ScriptedProcesses(({ args, options }) => {
+			const cwd = options.cwd ?? '';
+			fs.mkdirSync(path.join(cwd, 'node_modules'), { recursive: true });
+			for (const spec of args.filter(a => !a.startsWith('-') && a !== 'add' && a !== cwd)) {
+				const name = spec.split('@').filter(Boolean)[0].split(/[<>=[]/)[0];
+				fs.mkdirSync(path.join(cwd, 'node_modules', name), { recursive: true });
+			}
+			fs.mkdirSync(path.join(cwd, 'bin'), { recursive: true });
+			fs.writeFileSync(path.join(cwd, 'bin', 'python3'), '', 'utf-8');
+		});
+	}
+
+	/** A library cache over those processes. */
+	function librariesOf(processes: ScriptedProcesses) {
+		return new LibraryRig(processes).cache;
 	}
 
 	/** A `project` artifact declaring libs for both registries, graded by one build check. */
@@ -81,12 +82,12 @@ suite('project libs — one install per ecosystem', () => {
 	test('two registries resolve two cache directories', async () => {
 		const runner = spy();
 		const parsed = parseLeetCode(twoRegistryArtifact());
-		await gradeProjectDir(parsed, runDir, { installRun: runner.run });
+		await gradeProjectDir(parsed, runDir, { libraries: librariesOf(runner) });
 
 		// pip spends two calls (create the venv, then install into it), so the
 		// unit being counted is the cache directory, not the subprocess.
 		const roots = [...new Set(
-			runner.calls.map(c => path.basename(c.cwd).replace(/\.tmp-\d+$/, '')),
+			runner.calls.map(c => path.basename(c.options.cwd ?? '').replace(/\.tmp-\d+$/, '')),
 		)];
 		assert.deepStrictEqual(
 			roots.map(r => r.split('-')[0]).sort(),
@@ -97,16 +98,16 @@ suite('project libs — one install per ecosystem', () => {
 
 	test('each install lands under its own ecosystem’s key', async () => {
 		const runner = spy();
-		await gradeProjectDir(parseLeetCode(twoRegistryArtifact()), runDir, { installRun: runner.run });
+		await gradeProjectDir(parseLeetCode(twoRegistryArtifact()), runDir, { libraries: librariesOf(runner) });
 
 		const expected = [
-			libEnvDir('pip', ['fastapi>=0.115,<0.116']),
-			libEnvDir('pnpm', ['react@^19.0.0']),
+			LibraryRig.folder('pip', ['fastapi>=0.115,<0.116']),
+			LibraryRig.folder('pnpm', ['react@^19.0.0']),
 		];
 		for (const key of expected) {
 			assert.ok(
-				runner.calls.some(c => c.cwd.startsWith(key)),
-				`no install under ${key}; got ${JSON.stringify(runner.calls.map(c => c.cwd))}`,
+				runner.calls.some(c => c.options.cwd?.startsWith(key)),
+				`no install under ${key}; got ${JSON.stringify(runner.calls.map(c => c.options.cwd))}`,
 			);
 		}
 	});
@@ -117,16 +118,17 @@ suite('project libs — one install per ecosystem', () => {
 	 */
 	test('only the npm tree is linked into the run directory', async () => {
 		const runner = spy();
-		await gradeProjectDir(parseLeetCode(twoRegistryArtifact()), runDir, { installRun: runner.run });
+		await gradeProjectDir(parseLeetCode(twoRegistryArtifact()), runDir, { libraries: librariesOf(runner) });
 
 		assert.ok(fs.existsSync(path.join(runDir, 'node_modules', 'react')));
 		assert.strictEqual(fs.existsSync(path.join(runDir, 'node_modules', 'fastapi')), false);
 	});
 
 	test('an install failure in any ecosystem fails every check with its reason', async () => {
-		const failing = async (): Promise<void> => { throw new Error('registry unreachable'); };
+		const fails: ProcessEffect = () => ({ end: 'failed', exitCode: 1, stderr: 'registry unreachable' });
+		const failing = librariesOf(new ScriptedProcesses(fails));
 		const outcomes = await gradeProjectDir(
-			parseLeetCode(twoRegistryArtifact()), runDir, { installRun: failing },
+			parseLeetCode(twoRegistryArtifact()), runDir, { libraries: failing },
 		);
 
 		assert.strictEqual(outcomes.length, 1);
@@ -141,49 +143,9 @@ suite('project libs — one install per ecosystem', () => {
 			.replace('  python: ["fastapi>=0.115,<0.116"]\n', '')
 			.replace('  typescript: [react@^19.0.0]\n', '');
 
-		await gradeProjectDir(parseLeetCode(bare), runDir, { installRun: runner.run });
+		await gradeProjectDir(parseLeetCode(bare), runDir, { libraries: librariesOf(runner) });
 
 		assert.deepStrictEqual(runner.calls, []);
 		assert.strictEqual(fs.existsSync(path.join(runDir, 'node_modules')), false);
-	});
-
-	suite('the consumption seam', () => {
-
-		test('each ecosystem maps to its own variables', () => {
-			assert.deepStrictEqual(libEnvVars('pnpm', '/c/npm'), {
-				env: { NODE_PATH: path.join('/c/npm', 'node_modules') },
-			});
-			assert.deepStrictEqual(libEnvVars('pip', '/c/pip'), {
-				env: { VIRTUAL_ENV: '/c/pip' }, pathPrepend: path.join('/c/pip', 'bin'),
-			});
-			assert.deepStrictEqual(libEnvVars('cargo', '/c/cargo'), {
-				env: { CARGO_TARGET_DIR: path.join('/c/cargo', 'target') },
-			});
-		});
-
-		/**
-		 * Setting `CLASSPATH` replaces the implicit current directory, and
-		 * `java Runner` would then not find the class it just compiled.
-		 */
-		test('the java classpath keeps a trailing current-directory entry', () => {
-			const { env } = libEnvVars('maven', '/c/maven');
-			assert.strictEqual(
-				env.CLASSPATH,
-				`${path.join('/c/maven', 'jars', '*')}${path.delimiter}.`,
-			);
-			assert.ok(env.CLASSPATH.endsWith(`${path.delimiter}.`));
-		});
-
-		test('merging several ecosystems joins their PATH prefixes', () => {
-			const merged = mergeLibEnvVars(new Map([['pip', '/c/pip'], ['pnpm', '/c/npm']] as const));
-
-			assert.strictEqual(merged.env.VIRTUAL_ENV, '/c/pip');
-			assert.strictEqual(merged.env.NODE_PATH, path.join('/c/npm', 'node_modules'));
-			assert.strictEqual(merged.pathPrepend, path.join('/c/pip', 'bin'));
-		});
-
-		test('no ecosystem needing a PATH prefix leaves none', () => {
-			assert.strictEqual(mergeLibEnvVars(new Map([['pnpm', '/c/npm']])).pathPrepend, undefined);
-		});
 	});
 });

@@ -15,8 +15,7 @@ import {
 	withoutBodySetKeys,
 } from './leetcode-config-blocks.helpers.js';
 import { resolveLangId } from './language-map.service.js';
-import { ecosystemFor } from './libs/lib-ecosystem.js';
-import { parseSpec } from './libs/lib-spec.helpers.js';
+import { ecosystems } from './libraries.js';
 import { sectionBounds } from './leetcode-section-bounds.helpers.js';
 import { CASE_SECTIONS, extractCaseFences } from './leetcode-sections.helpers.js';
 
@@ -343,16 +342,16 @@ export function parseLibDeclarations(lines: string[], warn: (m: string) => void)
 		const language = resolveLangId(key);
 		if (!isSafeKey(language)) { continue; }
 
-		const ecosystem = ecosystemFor(language);
+		const ecosystem = ecosystems.forLanguage(language);
 		if (!ecosystem) {
 			warn(`libs: '${language}' has no package registry here — these are skipped`);
 			continue;
 		}
 
-		const accepted = values.filter(value => parseSpec(ecosystem, value).ok);
-		const refused = values.filter(value => !parseSpec(ecosystem, value).ok);
+		const accepted = values.filter(value => ecosystem.grammar.parse(value).ok);
+		const refused = values.filter(value => !ecosystem.grammar.parse(value).ok);
 		if (refused.length > 0) {
-			warn(`libs: rejected ${refused.map(quoted).join(', ')} — not an installable ${ecosystem} spec`);
+			warn(`libs: rejected ${refused.map(quoted).join(', ')} — not an installable ${ecosystem.id} spec`);
 		}
 		if (accepted.length > 0) { libs[language] = accepted; }
 	}

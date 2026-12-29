@@ -2,16 +2,20 @@ import * as assert from 'node:assert';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { LibEcosystem, LibInstaller, ParsedLibSpec, RunArgv } from '../src/services/libs/lib-ecosystem.js';
-import { cargoInstaller } from '../src/services/libs/cargo.installer.js';
-import { ensureLibEnv, libEnvDir } from '../src/services/libs/lib-cache.service.js';
-import { mavenInstaller } from '../src/services/libs/maven.installer.js';
+import type { Ecosystem } from '../src/libs/ecosystem.js';
+import type { LibEnvResult } from '../src/libs/lib-cache.js';
+import type { LibInstaller } from '../src/libs/lib-installer.js';
+import type { ParsedLibSpec } from '../src/libs/lib-spec-grammar.js';
+import type { RunOutcome } from '../src/ports/process-runner.js';
+import type { LibEcosystem } from '../src/types/languages.js';
+import { LibraryRig } from './support/library-rig.js';
+import { ScriptedProcesses } from './support/scripted-processes.js';
 
 /**
  * Unit tests for the one cache door every install goes through.
  *
- * Nothing here reaches the network or a developer's real cache: the installer
- * map is injected, so each test observes exactly which directory an installer
+ * Nothing here reaches the network or a developer's real cache: the ecosystems
+ * are injected, so each test observes exactly which directory an installer
  * was handed and what it was asked to install.
  */
 suite('lib cache service', () => {
@@ -34,44 +38,54 @@ suite('lib cache service', () => {
 	interface Spy {
 		readonly dirs: string[];
 		readonly specs: ParsedLibSpec[][];
-		readonly installer: LibInstaller;
+		readonly ecosystem: Ecosystem;
 	}
 
 	/**
-	 * A stub installer that creates its declared warm paths and nothing else.
+	 * A stub ecosystem whose installer creates its declared warm paths and nothing else.
 	 *
-	 * @param ecosystem   - Which slot it fills.
-	 * @param overrides   - Behaviour a single test needs to bend (a throw, a
-	 *                      refusal, an unrelocatable product).
+	 * @param id        - Which slot it fills.
+	 * @param overrides - Behaviour a single test needs to bend (a throw, a failed
+	 *                    command, an unrelocatable product).
 	 */
 	function stub(
-		ecosystem: LibEcosystem,
-		overrides: Partial<LibInstaller> & { throws?: NodeJS.ErrnoException } = {},
+		id: LibEcosystem,
+		overrides: Partial<LibInstaller> & { throws?: NodeJS.ErrnoException; fails?: Partial<RunOutcome> } = {},
 	): Spy {
 		const dirs: string[] = [];
 		const specs: ParsedLibSpec[][] = [];
 		const installer: LibInstaller = {
-			ecosystem,
 			relocatable: true,
-			missingTool: `${ecosystem}-tool not found — install it`,
+			missingTool: `${id}-tool not found — install it`,
 			warmPaths: () => ['product'],
-			parseSpec: raw => raw.startsWith('bad')
-				? { ok: false, reason: `'${raw}' refused` }
-				: { ok: true, spec: { ecosystem: 'pnpm', name: raw } },
 			install: async (dir, parsed) => {
 				dirs.push(dir);
 				specs.push([...parsed]);
 				if (overrides.throws) { throw overrides.throws; }
+				if (overrides.fails) {
+					return { end: 'failed', exitCode: 1, stdout: '', stderr: '', message: '', ...overrides.fails };
+				}
 				fs.mkdirSync(path.join(dir, 'product'), { recursive: true });
+				return undefined;
 			},
 			...overrides,
 		};
-		return { dirs, specs, installer };
+		const ecosystem: Ecosystem = {
+			id,
+			installer,
+			grammar: {
+				parse: raw => raw.startsWith('bad')
+					? { ok: false, reason: `'${raw}' refused` }
+					: { ok: true, spec: { ecosystem: id } },
+			},
+			variables: () => ({ env: {} }),
+		};
+		return { dirs, specs, ecosystem };
 	}
 
-	/** Wire one stub into the injected map. */
+	/** A cache that knows only the registry of one stub. */
 	function withStub(spy: Spy) {
-		return { installers: { [spy.installer.ecosystem]: spy.installer } };
+		return new LibraryRig(new ScriptedProcesses(), [spy.ecosystem]).cache;
 	}
 
 	suite('cache key', () => {
@@ -82,47 +96,52 @@ suite('lib cache service', () => {
 		 * and report a green install.
 		 */
 		test('the ecosystem is part of the key', () => {
-			assert.notStrictEqual(libEnvDir('pip', ['react']), libEnvDir('pnpm', ['react']));
-			assert.notStrictEqual(libEnvDir('cargo', ['react']), libEnvDir('maven', ['react']));
+			assert.notStrictEqual(LibraryRig.folder('pip', ['react']), LibraryRig.folder('pnpm', ['react']));
+			assert.notStrictEqual(LibraryRig.folder('cargo', ['react']), LibraryRig.folder('maven', ['react']));
 		});
 
 		test('names the ecosystem in the directory, for a readable cache', () => {
-			assert.ok(path.basename(libEnvDir('pip', ['numpy'])).startsWith('pip-'));
+			assert.ok(path.basename(LibraryRig.folder('pip', ['numpy'])).startsWith('pip-'));
 		});
 
 		test('declaration order does not change the key', () => {
 			assert.strictEqual(
-				libEnvDir('pnpm', ['react@^19.0.0', 'vite@^7.0.0']),
-				libEnvDir('pnpm', ['vite@^7.0.0', 'react@^19.0.0']),
+				LibraryRig.folder('pnpm', ['react@^19.0.0', 'vite@^7.0.0']),
+				LibraryRig.folder('pnpm', ['vite@^7.0.0', 'react@^19.0.0']),
 			);
 		});
 
+		/** A changed hash would make every folder that is already installed cold. */
+		test('keeps the key that installed folders already have', () => {
+			assert.strictEqual(path.basename(LibraryRig.folder('pnpm', ['react'])), 'pnpm-101e409148ffd0f3');
+		});
+
 		test('a different version is a different key', () => {
-			assert.notStrictEqual(libEnvDir('pnpm', ['react@^18']), libEnvDir('pnpm', ['react@^19']));
+			assert.notStrictEqual(LibraryRig.folder('pnpm', ['react@^18']), LibraryRig.folder('pnpm', ['react@^19']));
 		});
 
 		test('a different set is a different key', () => {
 			assert.notStrictEqual(
-				libEnvDir('pnpm', ['react@^19.0.0']),
-				libEnvDir('pnpm', ['react@^19.0.0', 'vite@^7']),
+				LibraryRig.folder('pnpm', ['react@^19.0.0']),
+				LibraryRig.folder('pnpm', ['react@^19.0.0', 'vite@^7']),
 			);
 		});
 
 		test('is stable across calls for the same set', () => {
 			assert.strictEqual(
-				libEnvDir('pnpm', ['react@^19.0.0', 'vite@^7']),
-				libEnvDir('pnpm', ['react@^19.0.0', 'vite@^7']),
+				LibraryRig.folder('pnpm', ['react@^19.0.0', 'vite@^7']),
+				LibraryRig.folder('pnpm', ['react@^19.0.0', 'vite@^7']),
 			);
 		});
 
 		test('honours the cache-root override, so tests never write a real cache', () => {
-			assert.ok(libEnvDir('pip', ['numpy']).startsWith(cacheRoot));
+			assert.ok(LibraryRig.folder('pip', ['numpy']).startsWith(cacheRoot));
 		});
 
 		test('resolves under the OS temp dir — no vscode context involved', () => {
 			delete process.env.MD_LEETCODE_LIBCACHE;
 			try {
-				assert.ok(libEnvDir('pnpm', ['react@^19.0.0']).startsWith(os.tmpdir()));
+				assert.ok(LibraryRig.folder('pnpm', ['react@^19.0.0']).startsWith(os.tmpdir()));
 			} finally {
 				process.env.MD_LEETCODE_LIBCACHE = cacheRoot;
 			}
@@ -132,7 +151,7 @@ suite('lib cache service', () => {
 			delete process.env.MD_LEETCODE_LIBCACHE;
 			try {
 				const repoRoot = path.resolve(__dirname, '..', '..');
-				assert.ok(!libEnvDir('pnpm', ['react@^19.0.0']).startsWith(repoRoot));
+				assert.ok(!LibraryRig.folder('pnpm', ['react@^19.0.0']).startsWith(repoRoot));
 			} finally {
 				process.env.MD_LEETCODE_LIBCACHE = cacheRoot;
 			}
@@ -143,7 +162,7 @@ suite('lib cache service', () => {
 
 		test('a refused spec never reaches the installer', async () => {
 			const spy = stub('pnpm');
-			const result = await ensureLibEnv('pnpm', ['bad-one', 'react'], withStub(spy));
+			const result = await withStub(spy).resolve('pnpm', ['bad-one', 'react']);
 
 			assert.strictEqual(result.ok, false);
 			assert.deepStrictEqual(spy.dirs, []);
@@ -151,7 +170,7 @@ suite('lib cache service', () => {
 
 		test('the refusal reason names the offending spec', async () => {
 			const spy = stub('pnpm');
-			const result = await ensureLibEnv('pnpm', ['bad-one'], withStub(spy));
+			const result = await withStub(spy).resolve('pnpm', ['bad-one']);
 
 			assert.ok(!result.ok);
 			assert.match(result.reason, /bad-one/);
@@ -164,19 +183,34 @@ suite('lib cache service', () => {
 		 */
 		test('a warm key is not a validation bypass', async () => {
 			const spy = stub('pnpm');
-			await ensureLibEnv('pnpm', ['react'], withStub(spy));
+			await withStub(spy).resolve('pnpm', ['react']);
 
-			const warm = await ensureLibEnv('pnpm', ['react'], withStub(spy));
+			const warm = await withStub(spy).resolve('pnpm', ['react']);
 			assert.strictEqual(warm.ok, true);
 			assert.strictEqual(spy.dirs.length, 1, 'the second call must skip the install');
 
-			const smuggled = await ensureLibEnv('pnpm', ['bad-one'], withStub(spy));
+			// The folder of the refused set reads warm, so only the grammar can refuse it.
+			const planted = LibraryRig.folder('pnpm', ['bad-one']);
+			fs.mkdirSync(path.join(planted, 'product'), { recursive: true });
+			fs.writeFileSync(path.join(planted, '.leet-installed'), '{"files":0}');
+
+			const smuggled = await withStub(spy).resolve('pnpm', ['bad-one']);
 			assert.strictEqual(smuggled.ok, false);
 			assert.strictEqual(spy.dirs.length, 1, 'and must still spawn nothing');
 		});
 
+		/** pip builds in place, so its failed folder stays; nothing may call it installed. */
+		test('a failed install in place stays unmarked, and installs again', async () => {
+			const spy = stub('pip', { relocatable: false, fails: { stderr: 'no' } });
+
+			assert.strictEqual((await withStub(spy).resolve('pip', ['numpy'])).ok, false);
+			assert.ok(!fs.existsSync(path.join(LibraryRig.folder('pip', ['numpy']), '.leet-installed')));
+			await withStub(spy).resolve('pip', ['numpy']);
+			assert.strictEqual(spy.dirs.length, 2);
+		});
+
 		test('an unknown ecosystem has no installer and installs nothing', async () => {
-			const result = await ensureLibEnv('maven', ['com.x:y:1.0'], { installers: {} });
+			const result = await new LibraryRig(new ScriptedProcesses(), []).cache.resolve('maven', ['com.x:y:1.0']);
 			assert.strictEqual(result.ok, false);
 		});
 	});
@@ -185,29 +219,29 @@ suite('lib cache service', () => {
 
 		test('a marker with no product reinstalls, repairing the entry', async () => {
 			const spy = stub('pnpm');
-			await ensureLibEnv('pnpm', ['react'], withStub(spy));
+			await withStub(spy).resolve('pnpm', ['react']);
 
 			// An OS temp sweep takes the contents and leaves the marker behind.
-			fs.rmSync(path.join(libEnvDir('pnpm', ['react']), 'product'), { recursive: true });
+			fs.rmSync(path.join(LibraryRig.folder('pnpm', ['react']), 'product'), { recursive: true });
 
-			const again = await ensureLibEnv('pnpm', ['react'], withStub(spy));
+			const again = await withStub(spy).resolve('pnpm', ['react']);
 			assert.strictEqual(again.ok, true);
 			assert.strictEqual(spy.dirs.length, 2, 'a swept product must reinstall');
 		});
 
 		test('a product with no marker reinstalls — a killed install is not warm', async () => {
 			const spy = stub('pnpm');
-			const dir = libEnvDir('pnpm', ['react']);
+			const dir = LibraryRig.folder('pnpm', ['react']);
 			fs.mkdirSync(path.join(dir, 'product'), { recursive: true });
 
-			const result = await ensureLibEnv('pnpm', ['react'], withStub(spy));
+			const result = await withStub(spy).resolve('pnpm', ['react']);
 			assert.strictEqual(result.ok, true);
 			assert.strictEqual(spy.dirs.length, 1);
 		});
 
 		test('an empty spec set installs nothing and still resolves', async () => {
 			const spy = stub('pnpm');
-			const result = await ensureLibEnv('pnpm', [], withStub(spy));
+			const result = await withStub(spy).resolve('pnpm', []);
 
 			assert.strictEqual(result.ok, true);
 			assert.deepStrictEqual(spy.dirs, []);
@@ -218,8 +252,8 @@ suite('lib cache service', () => {
 
 		test('builds in a tmp sibling, then renames into place', async () => {
 			const spy = stub('pnpm');
-			const final = libEnvDir('pnpm', ['react']);
-			const result = await ensureLibEnv('pnpm', ['react'], withStub(spy));
+			const final = LibraryRig.folder('pnpm', ['react']);
+			const result = await withStub(spy).resolve('pnpm', ['react']);
 
 			assert.deepStrictEqual(result, { ok: true, dir: final });
 			assert.notStrictEqual(spy.dirs[0], final, 'the install must not build in the final dir');
@@ -235,8 +269,8 @@ suite('lib cache service', () => {
 		 */
 		test('an unrelocatable product installs in the final directory', async () => {
 			const spy = stub('pip', { relocatable: false });
-			const final = libEnvDir('pip', ['numpy']);
-			const result = await ensureLibEnv('pip', ['numpy'], withStub(spy));
+			const final = LibraryRig.folder('pip', ['numpy']);
+			const result = await withStub(spy).resolve('pip', ['numpy']);
 
 			assert.deepStrictEqual(result, { ok: true, dir: final });
 			assert.strictEqual(spy.dirs[0], final);
@@ -255,7 +289,7 @@ suite('lib cache service', () => {
 		 * is exactly what distinguishes it from a swept one.
 		 */
 		test('losing the rename race is success, not a failed install', async () => {
-			const final = libEnvDir('pnpm', ['react']);
+			const final = LibraryRig.folder('pnpm', ['react']);
 			const buildDirs: string[] = [];
 			const spy = stub('pnpm', {
 				install: async (dir: string) => {
@@ -271,10 +305,11 @@ suite('lib cache service', () => {
 					// Two files, and the count says two — the marker excludes itself.
 					fs.writeFileSync(
 						path.join(final, '.leet-installed'), JSON.stringify({ files: 2 }), 'utf-8');
+					return undefined;
 				},
 			});
 
-			const result = await ensureLibEnv('pnpm', ['react'], withStub(spy));
+			const result = await withStub(spy).resolve('pnpm', ['react']);
 
 			assert.deepStrictEqual(result, { ok: true, dir: final });
 			assert.strictEqual(
@@ -298,12 +333,12 @@ suite('lib cache service', () => {
 		 */
 		test('a stale squatter is replaced by the fresh build, not mistaken for a winner', async () => {
 			const spy = stub('pnpm');
-			const final = libEnvDir('pnpm', ['react']);
+			const final = LibraryRig.folder('pnpm', ['react']);
 			// Swept: the tree survives, the product and the marker do not.
 			fs.mkdirSync(final, { recursive: true });
 			fs.writeFileSync(path.join(final, 'stale'), 'gutted', 'utf-8');
 
-			const result = await ensureLibEnv('pnpm', ['react'], withStub(spy));
+			const result = await withStub(spy).resolve('pnpm', ['react']);
 
 			assert.deepStrictEqual(result, { ok: true, dir: final });
 			assert.ok(
@@ -319,10 +354,10 @@ suite('lib cache service', () => {
 
 		test('a failed install leaves no half-built directory behind', async () => {
 			const spy = stub('pnpm', { throws: new Error('boom') });
-			const result = await ensureLibEnv('pnpm', ['react'], withStub(spy));
+			const result = await withStub(spy).resolve('pnpm', ['react']);
 
 			assert.strictEqual(result.ok, false);
-			assert.strictEqual(fs.existsSync(libEnvDir('pnpm', ['react'])), false);
+			assert.strictEqual(fs.existsSync(LibraryRig.folder('pnpm', ['react'])), false);
 			assert.strictEqual(fs.existsSync(spy.dirs[0]), false);
 		});
 	});
@@ -337,7 +372,7 @@ suite('lib cache service', () => {
 				missingTool: 'mvn not found — install Maven to run library-backed Java exercises',
 			});
 
-			const result = await ensureLibEnv('maven', ['com.x:y:1.0'], withStub(spy));
+			const result = await withStub(spy).resolve('maven', ['com.x:y:1.0']);
 
 			assert.ok(!result.ok);
 			assert.strictEqual(
@@ -354,21 +389,46 @@ suite('lib cache service', () => {
 		 * ecosystem most likely to fail on a version that does not exist.
 		 */
 		test('a failure reports what the toolchain said, not just the command', async () => {
-			const noisy = Object.assign(new Error('Command failed: mvn -q -f /tmp/x/pom.xml'), {
+			const spy = stub('maven', { fails: {
+				message: 'Command failed: mvn -q -f /tmp/x/pom.xml',
 				stdout: '[ERROR] com.google.guava:guava:jar:33.3.1 was not found',
-				stderr: '',
-			});
-			const spy = stub('maven', { throws: noisy as NodeJS.ErrnoException });
+			} });
 
-			const result = await ensureLibEnv('maven', ['com.x:y:1.0'], withStub(spy));
+			const result = await withStub(spy).resolve('maven', ['com.x:y:1.0']);
 
 			assert.ok(!result.ok);
 			assert.match(result.reason, /was not found/);
 		});
 
+		test('a missing tool that the runner reports names it too', async () => {
+			const spy = stub('maven', { fails: { end: 'not-started', exitCode: null, errorCode: 'ENOENT' } });
+			const result = await withStub(spy).resolve('maven', ['com.x:y:1.0']);
+			assert.deepStrictEqual(result, { ok: false, reason: 'maven-tool not found — install it' });
+		});
+
+		test('keeps the last 2000 characters of the output, marked as cut', async () => {
+			const spy = stub('pnpm', { fails: { stderr: 'x'.repeat(3000), stdout: 'last line' } });
+			const result = await withStub(spy).resolve('pnpm', ['react']);
+			assert.ok(!result.ok);
+			assert.strictEqual(result.reason, `install failed: …${'x'.repeat(1990)}\nlast line`);
+		});
+
+		test('a silent command gives the message of its end, else the time limit, and no marker', async () => {
+			for (const [fails, detail] of [
+				[{ message: 'Command failed: pnpm add' }, 'Command failed: pnpm add'],
+				[{ end: 'timeout' as const }, 'time limit reached'],
+			] as const) {
+				const spy = stub('pnpm', { fails });
+				const result = await withStub(spy).resolve('pnpm', ['react']);
+				assert.deepStrictEqual(result, { ok: false, reason: `install failed: ${detail}` });
+				assert.strictEqual(fs.existsSync(LibraryRig.folder('pnpm', ['react'])), false);
+				assert.strictEqual(fs.existsSync(spy.dirs[0]), false);
+			}
+		});
+
 		test('any other failure keeps its own message', async () => {
 			const spy = stub('pnpm', { throws: new Error('registry returned 500') });
-			const result = await ensureLibEnv('pnpm', ['react'], withStub(spy));
+			const result = await withStub(spy).resolve('pnpm', ['react']);
 
 			assert.ok(!result.ok);
 			assert.match(result.reason, /registry returned 500/);
@@ -376,7 +436,7 @@ suite('lib cache service', () => {
 	});
 
 	/**
-	 * C19 — the real maven and cargo installers, driven through `ensureLibEnv`
+	 * C19 — the real maven and cargo installers, driven through the cache
 	 * with only the subprocess seam stubbed. Everything else — the pom/manifest
 	 * files, the warm-path check, the marker — runs for real against a real
 	 * `mkdtemp` directory, because the whole defect is about what genuinely
@@ -387,16 +447,16 @@ suite('lib cache service', () => {
 
 		test('an emptied jars/ directory reads cold for maven, not warm', async () => {
 			let installs = 0;
-			const run: RunArgv = async (_file, _args, cwd) => {
+			const processes = new ScriptedProcesses(({ options }) => {
 				installs++;
-				const jarsDir = path.join(cwd, 'jars');
+				const jarsDir = path.join(options.cwd ?? '', 'jars');
 				fs.mkdirSync(jarsDir, { recursive: true });
 				fs.writeFileSync(path.join(jarsDir, 'guava-33.3.1-jre.jar'), 'fake-jar-bytes');
-			};
-			const opts = { installers: { maven: mavenInstaller as LibInstaller }, run };
+			});
+			const { cache } = new LibraryRig(processes);
 			const specs = ['com.google.guava:guava:33.3.1-jre'];
 
-			const first = await ensureLibEnv('maven', specs, opts);
+			const first = await cache.resolve('maven', specs);
 			assert.strictEqual(first.ok, true);
 			assert.strictEqual(installs, 1);
 
@@ -404,34 +464,34 @@ suite('lib cache service', () => {
 			// it does not.
 			if (first.ok) { fs.rmSync(path.join(first.dir, 'jars', 'guava-33.3.1-jre.jar')); }
 
-			const second = await ensureLibEnv('maven', specs, opts);
+			const second = await cache.resolve('maven', specs);
 			assert.strictEqual(second.ok, true);
 			assert.strictEqual(installs, 2, 'an emptied jars/ dir must reinstall, not read warm');
 		});
 
 		test('an emptied target/release/ reads cold for cargo, not warm', async () => {
 			let installs = 0;
-			const run: RunArgv = async (_file, args, cwd, env) => {
+			const processes = new ScriptedProcesses(({ args, options }) => {
 				if (args[0] === 'fetch') {
 					installs++;
-					fs.writeFileSync(path.join(cwd, 'Cargo.lock'), 'fake-lock');
+					fs.writeFileSync(path.join(options.cwd ?? '', 'Cargo.lock'), 'fake-lock');
 				} else if (args[0] === 'build') {
-					const releaseDir = path.join(env?.CARGO_TARGET_DIR ?? '', 'release');
+					const releaseDir = path.join(options.env?.CARGO_TARGET_DIR ?? '', 'release');
 					fs.mkdirSync(releaseDir, { recursive: true });
 					fs.writeFileSync(path.join(releaseDir, 'leet_warm'), 'fake-binary');
 				}
-			};
-			const opts = { installers: { cargo: cargoInstaller as LibInstaller }, run };
+			});
+			const { cache } = new LibraryRig(processes);
 			const specs = ['serde@^1'];
 
-			const first = await ensureLibEnv('cargo', specs, opts);
+			const first = await cache.resolve('cargo', specs);
 			assert.strictEqual(first.ok, true);
 			assert.strictEqual(installs, 1);
 
 			// macOS sweep: `target/release/` survives, the binary inside it does not.
 			if (first.ok) { fs.rmSync(path.join(first.dir, 'target', 'release', 'leet_warm')); }
 
-			const second = await ensureLibEnv('cargo', specs, opts);
+			const second = await cache.resolve('cargo', specs);
 			assert.strictEqual(second.ok, true);
 			assert.strictEqual(installs, 2, 'an emptied target/release/ must reinstall, not read warm');
 		});
@@ -448,15 +508,8 @@ suite('lib cache service', () => {
 		/** A stub installer whose install writes a small real file tree. */
 		function treeStub(buildTree: (dir: string) => void) {
 			const dirs: string[] = [];
-			const installer: LibInstaller = {
-				ecosystem: 'pnpm',
-				relocatable: true,
-				missingTool: 'pnpm-tool not found',
-				warmPaths: () => ['product'],
-				parseSpec: raw => ({ ok: true, spec: { ecosystem: 'pnpm', name: raw } }),
-				install: async dir => { dirs.push(dir); buildTree(dir); },
-			};
-			return { dirs, installers: { pnpm: installer } };
+			const spy = stub('pnpm', { install: async dir => { dirs.push(dir); buildTree(dir); return undefined; } });
+			return { dirs, cache: withStub(spy) };
 		}
 
 		test('a file removed from inside an installed package drops the count below what was recorded', async () => {
@@ -466,7 +519,7 @@ suite('lib cache service', () => {
 				fs.writeFileSync(path.join(dir, 'product', 'nested', 'transitive.js'), '// dep');
 			});
 
-			const first = await ensureLibEnv('pnpm', ['react'], spy);
+			const first = await spy.cache.resolve('pnpm', ['react']);
 			assert.strictEqual(first.ok, true);
 			assert.strictEqual(spy.dirs.length, 1);
 
@@ -474,7 +527,7 @@ suite('lib cache service', () => {
 			// nested inside it is gone, exactly like the real iconv-lite defect.
 			if (first.ok) { fs.rmSync(path.join(first.dir, 'product', 'nested', 'transitive.js')); }
 
-			const second = await ensureLibEnv('pnpm', ['react'], spy);
+			const second = await spy.cache.resolve('pnpm', ['react']);
 			assert.strictEqual(second.ok, true);
 			assert.strictEqual(spy.dirs.length, 2, 'a dropped file count must reinstall, not read warm');
 		});
@@ -484,13 +537,13 @@ suite('lib cache service', () => {
 				fs.mkdirSync(path.join(dir, 'product'), { recursive: true });
 				fs.writeFileSync(path.join(dir, 'product', 'index.js'), '// entry');
 			});
-			await ensureLibEnv('pnpm', ['react'], spy);
-			const dir = libEnvDir('pnpm', ['react']);
+			await spy.cache.resolve('pnpm', ['react']);
+			const dir = LibraryRig.folder('pnpm', ['react']);
 
 			// A marker from before this fix: plain ecosystem text, not JSON.
 			fs.writeFileSync(path.join(dir, '.leet-installed'), 'pnpm', 'utf-8');
 
-			const again = await ensureLibEnv('pnpm', ['react'], spy);
+			const again = await spy.cache.resolve('pnpm', ['react']);
 			assert.strictEqual(again.ok, true);
 			// Reversal, and the reason is measured rather than theoretical: treating a
 			// countless marker as "no opinion" left the check inert on every entry that
@@ -500,7 +553,7 @@ suite('lib cache service', () => {
 
 			// …and exactly once: the upgraded marker now carries a count, so the next
 			// resolve is warm again. Without this the reversal is a reinstall-every-run bug.
-			const third = await ensureLibEnv('pnpm', ['react'], spy);
+			const third = await spy.cache.resolve('pnpm', ['react']);
 			assert.strictEqual(third.ok, true);
 			assert.strictEqual(spy.dirs.length, 2, 'the upgrade happens once, not on every resolve');
 		});
@@ -510,12 +563,12 @@ suite('lib cache service', () => {
 				fs.mkdirSync(path.join(dir, 'product'), { recursive: true });
 				fs.writeFileSync(path.join(dir, 'product', 'index.js'), '// entry');
 			});
-			const result = await ensureLibEnv('pnpm', ['react'], spy);
+			const result = await spy.cache.resolve('pnpm', ['react']);
 			assert.strictEqual(result.ok, true);
 
 			if (result.ok) { fs.writeFileSync(path.join(result.dir, 'product', 'extra.log'), 'noise'); }
 
-			const again = await ensureLibEnv('pnpm', ['react'], spy);
+			const again = await spy.cache.resolve('pnpm', ['react']);
 			assert.strictEqual(again.ok, true);
 			assert.strictEqual(spy.dirs.length, 1, 'strictly more files on disk must still read warm');
 		});

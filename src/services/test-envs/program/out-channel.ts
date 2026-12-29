@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { canonicalJson } from '../../../utils/canonical-json.js';
 import { safeJsonParse } from '../../../utils/safe-json.js';
-import type { CaseOutcome } from '../env.types.js';
+import type { CaseOutcome } from '../../../grading/sentinel-protocol.js';
 
 /**
  * Environment variable name a `program`-type child reads its out-of-band

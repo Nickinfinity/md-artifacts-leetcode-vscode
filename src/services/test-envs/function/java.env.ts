@@ -47,7 +47,7 @@ export const javaFunctionEnv = makeFunctionEnv({
 	 * the run would then fail with `NoClassDefFoundError` on the library.
 	 *
 	 * Nothing is interpolated: the command becomes another fixed literal, and
-	 * `libEnvVars('maven', …)` already ends the classpath with `.` so `Runner`
+	 * `MavenEcosystem.variables` already ends the classpath with `.` so `Runner`
 	 * is still found in the temp directory it was compiled into.
 	 */
 	withLibs: () => ({ run: 'java Runner' }),

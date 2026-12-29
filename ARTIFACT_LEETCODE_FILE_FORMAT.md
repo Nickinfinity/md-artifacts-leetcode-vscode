@@ -1278,7 +1278,7 @@ packages:
   Both halves are constrained, and narrowly: the **name** must match `^[A-Z][A-Z0-9_]*$` and
   miss a denylist of loader/interpreter variables (`LD_PRELOAD`, `DYLD_*`, `NODE_OPTIONS`,
   `JDK_JAVA_OPTIONS`, …) **plus every variable this extension itself sets as the library seam**
-  (`NODE_PATH`, `VIRTUAL_ENV`, `CLASSPATH`, `CARGO_TARGET_DIR` — read from `libEnvVars`, not
+  (`NODE_PATH`, `VIRTUAL_ENV`, `CLASSPATH`, `CARGO_TARGET_DIR` — read from each registry's `variables`, not
   re-listed); the **value** must be exactly a loopback URL template,
   `http://127.0.0.1:${PORT}` with an optional path. So `API_PORT: "${PORT}"` and any
   `localhost` spelling are refused. The name rule alone would be a denylist over an open
@@ -1325,8 +1325,8 @@ libs:
 
 `LANGUAGES[lang].ecosystem` maps each runnable language to the toolchain that resolves its
 libraries — the ids are **tool** names (`pnpm`, `pip`, `cargo`, `maven`), because that is what
-gets invoked; the npm *registry* is still where `pnpm`'s packages come from. `ecosystemFor`
-`ecosystemFor` resolves the key the same way a fence info-string is resolved (`py` → python,
+gets invoked; the npm *registry* is still where `pnpm`'s packages come from.
+`EcosystemRegistry.forLanguage` resolves the key the same way a fence info-string is resolved (`py` → python,
 `tsx` → typescript). A key naming no runnable language is **dropped with a warning**.
 
 | Language(s) | Registry | Installed by |

@@ -11,11 +11,11 @@ import type {
 } from '../../../types/leetcode.types.js';
 import { canonicalJson } from '../../../utils/canonical-json.js';
 import { safeJsonParse } from '../../../utils/safe-json.js';
-import type { CaseOutcome } from '../env.types.js';
+import type { CaseOutcome } from '../../../grading/sentinel-protocol.js';
 import { parseSentinelLines } from '../sentinel.helpers.js';
 import { resolveLangId, runnableLangId } from '../../language-map.service.js';
 import { resolveContained } from './files.writer.js';
-import { ensureLibEnv } from '../../libs/lib-cache.service.js';
+import { libCache } from '../../libraries.js';
 import { HARNESS_LIBS, RENDER_RUNNER, type RenderCase, renderRunnerSource } from './render.driver.js';
 
 const execFileAsync = promisify(execFile);
@@ -267,7 +267,7 @@ export async function runRenderCheck(
 
 	let dir = cacheDir;
 	if (!dir) {
-		const installed = await ensureLibEnv('pnpm', renderLibsFor(artifactLibs));
+		const installed = await libCache.resolve('pnpm', renderLibsFor(artifactLibs));
 		if (!installed.ok) { return fail(check, installed.reason); }
 		dir = installed.dir;
 	}

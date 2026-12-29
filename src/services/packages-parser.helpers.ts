@@ -1,7 +1,6 @@
 import * as path from 'node:path';
 import { safeJsonParse } from '../utils/safe-json.js';
-import { libEnvVars } from './libs/lib-env.helpers.js';
-import { LIB_ECOSYSTEMS } from './libs/lib-ecosystem.js';
+import { ecosystems } from './libraries.js';
 import type { PackageSpec } from '../types/leetcode.types.js';
 import { blockLines, indentOf, KV_RE, unquote } from './leetcode-config-blocks.helpers.js';
 
@@ -39,7 +38,7 @@ import { blockLines, indentOf, KV_RE, unquote } from './leetcode-config-blocks.h
  * the name and the value shape are validated (S9).** The name must match
  * `^[A-Z][A-Z0-9_]*$` and miss a denylist of loader/interpreter variables
  * (`PATH`, `NODE_OPTIONS`, `PYTHONPATH`, `LD_PRELOAD`, `DYLD_*`, …) —
- * **half of which is derived from `libEnvVars`** (`lib-env.helpers.ts`),
+ * **half of which is derived from `Ecosystem.variables`** (`src/libs/`),
  * the one authority for the variables this extension itself sets to point a
  * child at an installed library cache (`NODE_PATH`, `VIRTUAL_ENV`,
  * `CLASSPATH`, `CARGO_TARGET_DIR`), so that seam cannot silently reopen by
@@ -61,8 +60,8 @@ import { blockLines, indentOf, KV_RE, unquote } from './leetcode-config-blocks.h
  * going — a cycle instead fails the whole block, because a `stack` runner
  * has no order to boot in once packages depend on each other circularly.
  * Signalled through the discriminated `PackagesResult`, never a thrown
- * exception, so a caller narrows on `.ok` exactly like `parseSpec`'s
- * `{ ok, … }` result in `lib-spec.helpers.ts`.
+ * exception, so a caller narrows on `.ok` exactly like the
+ * `{ ok, … }` result of a `LibSpecGrammar`.
  */
 
 // ── types ──────────────────────────────────────────────────────────────────
@@ -106,18 +105,18 @@ const EXPOSE_VALUE_RE = /^http:\/\/127\.0\.0\.1:\$\{PORT\}(\/\S*)?$/;
 
 /**
  * Variable names *this extension itself* sets to point a child process at
- * an installed library cache — derived from `libEnvVars`, the one
+ * an installed library cache — derived from `Ecosystem.variables`, the one
  * authority for that seam (SEC1), rather than re-listed by hand. Covers
  * `NODE_PATH`, `VIRTUAL_ENV`, `CLASSPATH`, `CARGO_TARGET_DIR` today; picks
- * up a new one automatically if `libEnvVars` ever grows another.
+ * up a new one automatically if an ecosystem ever adds another.
  */
 const LIB_SEAM_VARS: ReadonlySet<string> = new Set(
-	LIB_ECOSYSTEMS.flatMap(eco => Object.keys(libEnvVars(eco, '/dummy').env)),
+	ecosystems.all.flatMap(ecosystem => Object.keys(ecosystem.variables('/dummy').env)),
 );
 
 /**
  * Loader/interpreter variables an `exposeAs` name must never be (S9) — the
- * half `libEnvVars` cannot derive, because these are not this extension's
+ * half the ecosystems cannot derive, because these are not this extension's
  * own seam but the *runtime's* code-loading knobs. `DYLD_*` (macOS dynamic
  * linker) is a wildcard family, checked separately in
  * `isReservedExposeName`.

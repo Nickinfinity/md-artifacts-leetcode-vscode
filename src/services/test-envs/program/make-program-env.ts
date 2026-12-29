@@ -3,8 +3,7 @@ import { MAX_PROGRAM_SUITE_TIMEOUT_MS, PROGRAM_SPAWN_OVERHEAD_MS } from '../../.
 import type { LangId } from '../../../types/languages.js';
 import type { LeetcodeTypeId } from '../../../types/leetcode-type.js';
 import type { FileSpec, ParsedLeetCode } from '../../../types/leetcode.types.js';
-import { ecosystemFor } from '../../libs/lib-ecosystem.js';
-import { libEnvVars } from '../../libs/lib-env.helpers.js';
+import { libEnvironment } from '../../libraries.js';
 import type { ProgramChannel, ProgramConfig } from '../../program-config.helpers.js';
 import { resolveContained } from '../project/files.writer.js';
 import type { EmittedFile } from '../env.types.js';
@@ -92,24 +91,6 @@ const MANIFEST_BASENAMES: ReadonlySet<string> = new Set(['pom.xml', 'Cargo.toml'
  */
 function hasManifestFile(files: FileSpec[] | undefined): boolean {
 	return (files ?? []).some(f => MANIFEST_BASENAMES.has(path.basename(f.path)));
-}
-
-/**
- * Merge in the library-consumption seam when this run resolved one.
- *
- * Mirrors `withLibraries` in `make-function-env.ts`: only `env`/`pathPrepend`
- * change, never `build`/`run` — `selectRunner` already picked the
- * libs-aware argv shape (e.g. Rust's Cargo project) from `hasLibs` alone, so
- * there is no second `withLibs`-style shape override to apply here.
- */
-function withLibrarySeam(language: LangId, libDir: string): { env?: Record<string, string>; pathPrepend?: string } {
-	const ecosystem = ecosystemFor(language);
-	// Every `LangId` has an ecosystem (`LANGUAGES[lang].ecosystem`); this branch
-	// is unreachable but `ecosystemFor` takes an arbitrary string, so the guard
-	// stays rather than an assertion this project refuses.
-	if (ecosystem === undefined) { return {}; }
-	const vars = libEnvVars(ecosystem, libDir);
-	return vars.pathPrepend === undefined ? { env: vars.env } : { env: vars.env, pathPrepend: vars.pathPrepend };
 }
 
 /**
@@ -208,7 +189,9 @@ export function makeProgramEnv(spec: ProgramSpec): ProgramEnv {
 				hasLibs: ctx.libDir !== undefined,
 				hasManifest: hasManifestFile(ctx.parsed.files),
 			});
-			const seam = ctx.libDir === undefined ? {} : withLibrarySeam(spec.language, ctx.libDir);
+			// Libraries change only `env` / `pathPrepend`, never `build` / `run`: `selectRunner`
+			// already picked the shape for libraries from `hasLibs`.
+			const seam = ctx.libDir === undefined ? {} : libEnvironment.forLanguage(spec.language, ctx.libDir);
 
 			return {
 				files: [{ name: relEntry, content: ctx.code }],

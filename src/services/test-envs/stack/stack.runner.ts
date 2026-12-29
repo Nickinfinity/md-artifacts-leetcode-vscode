@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { PackageSpec } from '../../../types/leetcode.types.js';
-import type { LibEcosystem } from '../../libs/lib-ecosystem.js';
-import { libExecEnv } from '../../libs/lib-env.helpers.js';
+import type { LibEcosystem } from '../../../types/languages.js';
+import { libEnvironment } from '../../libraries.js';
 import { resolveContained } from '../project/files.writer.js';
 import {
 	bootServer, MAX_LOG_IN_REASON, substitutePort, type BootedGroupRegistry,
@@ -98,7 +98,7 @@ export interface StackBootOptions {
 	 * Resolved library cache per ecosystem for this run (T4.7, VSX-227) — the
 	 * same `dirs` map `gradeProjectDir` already computes before booting.
 	 * Consumed by every package's `install` step **and** its `start` boot,
-	 * through {@link libExecEnv}: without this, a stack declaring
+	 * through `LibEnvironment.forRun`: without this, a stack declaring
 	 * `libs: python: [flask]` boots a child that can `import flask` at
 	 * neither step and fails naming the missing module, exactly as measured
 	 * (C29). Omitted (or empty) for a run that declares no `libs:`.
@@ -177,7 +177,7 @@ async function installAll(
  * Run one package's `install` argv — never a shell, `execFile` on the
  * declared array as-is.
  *
- * The child's environment is {@link libExecEnv} (C29, T4.7): a package's own
+ * The child's environment is `LibEnvironment.forRun` (C29, T4.7): a package's own
  * `install` step (`pip install -r requirements.txt`, say) needs the exact
  * same `VIRTUAL_ENV`/`PATH` its later `start` gets, or the install itself
  * resolves the wrong interpreter — or none.
@@ -195,7 +195,7 @@ async function runInstall(
 		return { ok: false, reason: e instanceof Error ? e.message : String(e) };
 	}
 
-	const env = libExecEnv(libDirs, runDir);
+	const env = libEnvironment.forRun(libDirs, runDir);
 	try {
 		await execFileAsync(command, args, { cwd, env, timeout: timeoutMs });
 		return { ok: true };

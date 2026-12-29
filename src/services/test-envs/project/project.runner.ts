@@ -1,7 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { LangId } from '../../../types/languages.js';
+import type { LangId, LibEcosystem } from '../../../types/languages.js';
 import type {
 	FileSpec,
 	ParsedLeetCode,
@@ -10,7 +10,7 @@ import type {
 	TestCase,
 	TestResult,
 } from '../../../types/leetcode.types.js';
-import { ecosystemFor, type LibEcosystem, type RunArgv } from '../../libs/lib-ecosystem.js';
+import type { LibCache } from '../../../libs/lib-cache.js';
 import { publicSuite, submitSuite } from '../../leetcode-suite.helpers.js';
 import { isBatchEnv, testEnvFor } from '../env.registry.js';
 import { entryFileFor } from '../program/make-program-env.js';
@@ -21,7 +21,7 @@ import {
 import { bootStack } from '../stack/stack.runner.js';
 import { renderLibsFor } from './checks.js';
 import { writeProjectFiles } from './files.writer.js';
-import { ensureLibEnv } from '../../libs/lib-cache.service.js';
+import { ecosystems, libCache } from '../../libraries.js';
 import { linkModules } from './modules.linker.js';
 import { runOneCheck } from './check.dispatcher.js';
 
@@ -129,7 +129,7 @@ export async function runProjectChecks(
  * @param parsed  - Parsed `project` artifact.
  * @param runDir  - Directory holding the tree to grade.
  * @param options - `publicOnly` restricts every check to its public cases;
- *                  `installRun` injects the install subprocess for tests,
+ *                  `libraries` replaces the cache for tests,
  *                  which must never reach the network or a developer's real cache;
  *                  `registry` is the live challenge session's booted-group
  *                  registry, so a server an `http` check boots is torn down by
@@ -144,15 +144,14 @@ export async function runProjectChecks(
  */
 export async function gradeProjectDir(
 	parsed: ParsedLeetCode, runDir: string,
-	options: { publicOnly?: boolean; installRun?: RunArgv; registry?: BootedGroupRegistry } = {},
+	options: { publicOnly?: boolean; libraries?: LibCache; registry?: BootedGroupRegistry } = {},
 ): Promise<ProjectCheckOutcome[]> {
 	const checks = parsed.checks ?? [];
 	if (checks.length === 0) { return []; }
 
 	const dirs = new Map<LibEcosystem, string>();
-	const install = options.installRun ? { run: options.installRun } : {};
 	for (const [ecosystem, specs] of installSetsFor(parsed, checks)) {
-		const installed = await ensureLibEnv(ecosystem, specs, install);
+		const installed = await (options.libraries ?? libCache).resolve(ecosystem, specs);
 		if (!installed.ok) {
 			return checks.map(c => ({ name: c.name, passed: false, detail: installed.reason }));
 		}
@@ -219,7 +218,7 @@ function installSetsFor(
 ): Map<LibEcosystem, string[]> {
 	const sets = new Map<LibEcosystem, string[]>();
 	for (const [language, specs] of Object.entries(parsed.libs ?? {})) {
-		const ecosystem = ecosystemFor(language);
+		const ecosystem = ecosystems.forLanguage(language)?.id;
 		// A language with no registry was already warned about at parse time.
 		if (!ecosystem) { continue; }
 		sets.set(ecosystem, [...new Set([...(sets.get(ecosystem) ?? []), ...specs])]);
@@ -255,7 +254,7 @@ function publicCasesOf(check: ProjectCheck): ProjectCheck {
  * correct (the ceiling this closes was explicitly "loud, never a false
  * green").
  *
- * Still goes through `installSetsFor` / `ensureLibEnv` for the one ecosystem
+ * Still goes through `installSetsFor` / `LibCache.resolve` for the one ecosystem
  * it does need — the same resolution `gradeProjectDir` uses — rather than
  * re-reading `parsed.libs` directly, so a `libs:` entry declared under a
  * second language key that happens to share this ecosystem (e.g. a
@@ -267,8 +266,8 @@ function publicCasesOf(check: ProjectCheck): ProjectCheck {
  *
  * @param parsed     - The artifact; only `libs:` is read.
  * @param langId     - The program's own runnable language (`programLanguageOf`).
- * @param installRun - Optional install-subprocess stub, threaded straight into
- *   `ensureLibEnv` exactly as `gradeProjectDir`'s `installRun` option is — so a
+ * @param libraries - The cache to resolve through, `libCache` by default, exactly
+ *   as `gradeProjectDir`'s `libraries` option is — so a
  *   test never reaches the network for a `program` suite either.
  * @returns The resolved directory (absent when the artifact declares nothing
  *   for this language), or the installer's own failure reason.
@@ -277,16 +276,15 @@ function publicCasesOf(check: ProjectCheck): ProjectCheck {
  * await resolveProgramLibDir(parsed, 'python'); // → { ok: true, libDir: '/tmp/…/pip-…' }
  */
 export async function resolveProgramLibDir(
-	parsed: ParsedLeetCode, langId: LangId, installRun?: RunArgv,
+	parsed: ParsedLeetCode, langId: LangId, libraries: LibCache = libCache,
 ): Promise<{ ok: true; libDir?: string } | { ok: false; reason: string }> {
-	const ecosystem = ecosystemFor(langId);
+	const ecosystem = ecosystems.forLanguage(langId)?.id;
 	if (ecosystem === undefined) { return { ok: true }; }
 
 	const specs = installSetsFor(parsed, []).get(ecosystem) ?? [];
 	if (specs.length === 0) { return { ok: true }; }
 
-	const install = installRun ? { run: installRun } : {};
-	const installed = await ensureLibEnv(ecosystem, specs, install);
+	const installed = await libraries.resolve(ecosystem, specs);
 	return installed.ok ? { ok: true, libDir: installed.dir } : { ok: false, reason: installed.reason };
 }
 
@@ -302,7 +300,7 @@ export async function resolveProgramLibDir(
  *
  * @param parsed  - The artifact; must satisfy `isProgramSuite`.
  * @param options - `withSolutions` to overlay the reference; `publicOnly` for
- *   the public half; `installRun` an install-subprocess stub for tests
+ *   the public half; `libraries` another cache for tests
  *   (mirrors `gradeProjectDir`'s option of the same name).
  * @returns Per-case results, or a one-case failure naming why nothing ran.
  *
@@ -311,7 +309,7 @@ export async function resolveProgramLibDir(
  */
 export async function runProgramArtifact(
 	parsed: ParsedLeetCode,
-	options: { withSolutions?: boolean; publicOnly?: boolean; installRun?: RunArgv } = {},
+	options: { withSolutions?: boolean; publicOnly?: boolean; libraries?: LibCache } = {},
 ): Promise<TestResult[]> {
 	const program = parsed.program;
 	const langId = programLanguageOf(parsed);
@@ -330,7 +328,7 @@ export async function runProgramArtifact(
 	// failure here is the artifact's declared `libs:` refusing to install,
 	// not one case's problem, so it fails the whole suite by name exactly as
 	// a build failure does below.
-	const resolved = await resolveProgramLibDir(parsed, langId, options.installRun);
+	const resolved = await resolveProgramLibDir(parsed, langId, options.libraries);
 	if (!resolved.ok) { return [failedSuite(cases, resolved.reason)]; }
 
 	const runDir = await fs.mkdtemp(path.join(os.tmpdir(), 'leet-program-'));

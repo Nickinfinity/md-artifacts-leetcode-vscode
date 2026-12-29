@@ -9,10 +9,12 @@ import type {
 	TestResult,
 } from '../types/leetcode.types.js';
 import type { EnvContext, TestEnv } from './test-envs/env.types.js';
-import { ensureLibEnv, type LibEnvResult } from './libs/lib-cache.service.js';
-import { ecosystemFor, type LibEcosystem } from './libs/lib-ecosystem.js';
+import type { RunFailure } from '../grading/suite-results.js';
+import type { LibEnvResult } from '../libs/lib-cache.js';
+import type { LibEcosystem } from '../types/languages.js';
+import { ecosystems, libCache } from './libraries.js';
 import {
-	collectResults, compileFailure, errorResult, timedOut, type RunFailure,
+	collectResults, compileFailure, errorResult, timedOut,
 } from './leetcode-runner.helpers.js';
 
 interface ExecResult { stdout: string; stderr: string }
@@ -103,7 +105,7 @@ export function suiteTimeout(caseCount: number, perCaseMs: number): number {
 
 export interface RunSuiteOptions {
 	/**
-	 * Resolve a library environment. Defaults to `ensureLibEnv`; tests inject a
+	 * Resolve a library environment. Defaults to `libCache.resolve`; tests inject a
 	 * stub so a suite never installs anything.
 	 */
 	resolveLibEnv?: (ecosystem: LibEcosystem, specs: readonly string[]) => Promise<LibEnvResult>;
@@ -205,11 +207,10 @@ async function resolveLibDir(
 	const specs = parsed.libs?.[langId] ?? [];
 	if (specs.length === 0) { return { ok: true }; }
 
-	const ecosystem = ecosystemFor(langId);
+	const ecosystem = ecosystems.forLanguage(langId)?.id;
 	if (!ecosystem) { return { ok: false, reason: `no package registry serves '${langId}' libraries` }; }
 
-	const resolve = options.resolveLibEnv ?? ensureLibEnv;
-	const result = await resolve(ecosystem, specs);
+	const result = await (options.resolveLibEnv?.(ecosystem, specs) ?? libCache.resolve(ecosystem, specs));
 	return result.ok ? { ok: true, dir: result.dir } : { ok: false, reason: result.reason };
 }
 

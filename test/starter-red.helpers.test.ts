@@ -11,7 +11,7 @@ import { sanitizeChildOutput } from '../src/utils/sanitize-text.helpers.js';
  * check/case failed", which a broken toolchain satisfies exactly as an
  * incomplete starter does. `classifyStarterFailure` is the fix: a pure text
  * classifier over the exact failure-detail shapes this codebase's
- * `lib-cache.service.ts`, `program.runner.ts`, `project.runner.ts` and
+ * `lib-cache.ts`, `program.runner.ts`, `project.runner.ts` and
  * `server.lifecycle.ts` actually produce.
  */
 suite('starter-red.helpers — infrastructure vs candidate classification', () => {
