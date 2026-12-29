@@ -1,11 +1,11 @@
 import * as assert from 'node:assert';
-import {
-    javaFunctionEnv,
-    stripImportsAndPackage,
-} from '../src/services/test-envs/function/java.env.js';
+import { BuiltLanguages } from './support/built-languages.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
-import type { EmittedProgram } from '../src/services/test-envs/env.types.js';
+import type { EmittedProgram } from '../src/grading/environment.js';
 import type { ParsedLeetCode, TestCase } from '../src/types/leetcode.types.js';
+
+const built = new BuiltLanguages();
+const javaEnv = built.env('java');
 
 /**
  * Unit tests for the `function × java` environment.
@@ -37,7 +37,7 @@ suite('function × java env', () => {
     const CODE = '\tpublic static int[] twoSum(int[] nums, int target) { return new int[]{0, 1}; }';
 
     const emit = (parsed = fixture(), cases = CASES, code = CODE): EmittedProgram =>
-        javaFunctionEnv.emit({ parsed, langId: 'java', code, cases });
+        javaEnv.emit({ parsed, langId: 'java', code, cases });
 
     const fileNamed = (p: EmittedProgram, name: string): string => {
         const f = p.files.find(x => x.name === name);
@@ -50,8 +50,8 @@ suite('function × java env', () => {
     suite('emit — files and commands', () => {
 
         test('declares the env identity', () => {
-            assert.strictEqual(javaFunctionEnv.type, 'call');
-            assert.strictEqual(javaFunctionEnv.language, 'java');
+            assert.strictEqual(javaEnv.type, 'call');
+            assert.strictEqual(javaEnv.language, 'java');
         });
 
         test('emits Solution.java and Runner.java as separate units', () => {
@@ -143,10 +143,10 @@ suite('function × java env', () => {
             assert.ok(!solution.includes('package com.nick.leet'));
         });
 
-        test('stripImportsAndPackage lifts imports and drops package', () => {
-            const { imports, body } = stripImportsAndPackage('package a.b;\nimport java.util.*;\n\nstatic int f(){return 1;}');
-            assert.deepStrictEqual(imports, ['import java.util.*;']);
-            assert.strictEqual(body, 'static int f(){return 1;}');
+        test('the candidate file gets the imports lifted and the package line dropped', () => {
+            const code = 'package a.b;\nimport java.util.*;\n\nstatic int f(){return 1;}';
+            assert.strictEqual(fileNamed(emit(fixture(), CASES, code), 'Solution.java'),
+                'import java.util.*;\n\nclass Solution {\nstatic int f(){return 1;}\n}\n');
         });
     });
 
@@ -155,7 +155,7 @@ suite('function × java env', () => {
     suite('validate', () => {
 
         const check = (code: string): string | null =>
-            javaFunctionEnv.validate!({ parsed: fixture(), langId: 'java', code, cases: CASES });
+            javaEnv.validate!({ parsed: fixture(), langId: 'java', code, cases: CASES });
 
         test('a bare method passes', () => {
             assert.strictEqual(check(CODE), null);
@@ -181,7 +181,7 @@ suite('function × java env', () => {
 
         test('a functions: override requires the overridden name, not functionName', () => {
             const parsed = fixture({ functions: { java: 'solve' } });
-            const msg = javaFunctionEnv.validate!({ parsed, langId: 'java', code: CODE, cases: CASES });
+            const msg = javaEnv.validate!({ parsed, langId: 'java', code: CODE, cases: CASES });
             assert.ok(msg);
             assert.ok(/solve/.test(msg));
         });
@@ -239,19 +239,33 @@ suite('function × java env', () => {
 
         test('round-trips an emitted result line', () => {
             assert.deepStrictEqual(
-                javaFunctionEnv.parse('__LEET__{"index":0,"actual":"[0,1]","ms":4}\n'),
+                javaEnv.parse('__LEET__{"index":0,"actual":"[0,1]","ms":4}\n'),
                 [{ index: 0, actual: '[0,1]', ms: 4 }],
             );
         });
 
         test('recovers a thrown exception message', () => {
             const stdout = '__LEET__{"index":1,"error":"Index 5 out of bounds","ms":2}\n';
-            assert.strictEqual(javaFunctionEnv.parse(stdout)[0].error, 'Index 5 out of bounds');
+            assert.strictEqual(javaEnv.parse(stdout)[0].error, 'Index 5 out of bounds');
         });
 
         test('tolerates stdout truncated mid-line', () => {
             const stdout = '__LEET__{"index":0,"actual":"1","ms":0}\n__LEET__{"index":1,';
-            assert.strictEqual(javaFunctionEnv.parse(stdout).length, 1);
+            assert.strictEqual(javaEnv.parse(stdout).length, 1);
         });
     });
+
+    test('a hostile string in a case stays inside its literal', () => {
+        built.assertStaysInLiteral('java', String.raw`"\"); System.exit(1); // \\u0022; x\n'\"` + '`"');
+    });
+    test('an empty list takes the declared type of its parameter', () => {
+        const runner = fileNamed(emit(fixture(), [{ input: { nums: [], target: 1 }, expected: [] }]), 'Runner.java');
+        assert.ok(runner.includes('new int[]{}'), runner);
+    });
+
+    test('a function name that is not a pattern is refused, not thrown on', () => {
+        const message = javaEnv.validate?.({ parsed: fixture({ functionName: 'f(' }), langId: 'java', code: '', cases: [] });
+        assert.ok(message?.startsWith('Java setup must define a method named `f(`'), String(message));
+    });
+
 });

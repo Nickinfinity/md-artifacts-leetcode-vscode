@@ -225,7 +225,7 @@ function parseTimeLimit(val: string): number {
  * `resolveLangId` so an alias (`py:`) lands under its canonical id
  * (`python`), matching the setup/solution heading resolution rule. `function:`
  * remains the default and the fallback for any language not listed here — see
- * `functionNameFor`.
+ * `FunctionSignature`.
  *
  * @param lines - All frontmatter lines.
  * @param start - Index of the `functions:` line.

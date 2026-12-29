@@ -2,7 +2,7 @@ import * as assert from 'node:assert';
 import * as path from 'node:path';
 import { runSuite } from '../src/services/leetcode-runner.service.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
-import type { EnvContext, EmittedProgram, TestEnv } from '../src/services/test-envs/env.types.js';
+import type { EnvContext, EmittedProgram, BatchEnvironment } from '../src/grading/environment.js';
 import type { ParsedLeetCode, TestCase } from '../src/types/leetcode.types.js';
 
 /**
@@ -34,10 +34,10 @@ suite('runner library seam', () => {
 	 * prints its own view of the child environment.
 	 */
 	function recordingEnv(program: Partial<EmittedProgram> = {}): {
-		seen: EnvContext[]; env: TestEnv;
+		seen: EnvContext[]; env: BatchEnvironment;
 	} {
 		const seen: EnvContext[] = [];
-		const env: TestEnv = {
+		const env: BatchEnvironment = {
 			type: 'call',
 			language: 'javascript',
 			leetcodeTypes: ['function'],

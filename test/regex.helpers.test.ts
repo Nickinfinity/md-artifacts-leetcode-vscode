@@ -4,7 +4,7 @@ import { LiteralPattern } from '../src/shared/literal-pattern.js';
 /**
  * Unit tests for the shared regex-literal escaper used everywhere a
  * function/language name is interpolated into a `RegExp` constructor
- * (`declaresFunction`, the three `function` test envs, the solution-meta
+ * (`CandidateBuilder`, the `function` environments, the solution-meta
  * fence lookup).
  */
 suite('LiteralPattern', () => {

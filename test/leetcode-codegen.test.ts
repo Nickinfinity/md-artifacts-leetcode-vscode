@@ -1,14 +1,12 @@
 import * as assert from 'node:assert';
-import {
-    generateBoilerplate,
-    jsonToLiteral,
-} from '../src/services/leetcode-codegen.service.js';
+import { BuiltLanguages } from './support/built-languages.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
 import type { ParsedLeetCode } from '../src/types/leetcode.types.js';
 
+const built = new BuiltLanguages();
+
 /**
- * Unit tests for generateBoilerplate and jsonToLiteral
- * from services/leetcode-codegen.service.ts.
+ * Unit tests for the starter code and the literals of the built languages.
  */
 suite('leetcode-codegen', () => {
 
@@ -42,10 +40,10 @@ suite('leetcode-codegen', () => {
         };
     }
 
-    // ── generateBoilerplate — Java ────────────────────────────────────────────
+    // ── starter code — Java ────────────────────────────────────────────
 
-    suite('generateBoilerplate — Java', () => {
-        const out = () => generateBoilerplate(fixture(), 'java');
+    suite('starter code — Java', () => {
+        const out = () => built.starter(fixture(), 'java');
 
         test('declares class Main', () => assert.ok(/class\s+Main/.test(out())));
         test('imports java.util.*',  () => assert.ok(out().includes('import java.util.*;')));
@@ -64,15 +62,15 @@ suite('leetcode-codegen', () => {
         test('contains <<SOLUTION>> marker', () => assert.ok(out().includes('<<SOLUTION>>')));
 
         test('a functions: override names the method instead of functionName', () => {
-            const src = generateBoilerplate(fixture({ functions: { java: 'twoSumImpl' } }), 'java');
+            const src = built.starter(fixture({ functions: { java: 'twoSumImpl' } }), 'java');
             assert.ok(src.includes('int[] twoSumImpl(int[] nums, int target)'));
         });
     });
 
-    // ── generateBoilerplate — Python ──────────────────────────────────────────
+    // ── starter code — Python ──────────────────────────────────────────
 
-    suite('generateBoilerplate — Python', () => {
-        const out = () => generateBoilerplate(fixture(), 'python');
+    suite('starter code — Python', () => {
+        const out = () => built.starter(fixture(), 'python');
 
         test('declares def with parsed param names', () => {
             const src = out();
@@ -80,7 +78,7 @@ suite('leetcode-codegen', () => {
         });
 
         test('a functions: override names the def instead of functionName', () => {
-            const src = generateBoilerplate(fixture({ functions: { python: 'two_sum' } }), 'python');
+            const src = built.starter(fixture({ functions: { python: 'two_sum' } }), 'python');
             assert.ok(/def\s+two_sum\(nums,\s*target\)/.test(src));
         });
         test('uses if __name__ == "__main__": entry block', () => {
@@ -92,10 +90,10 @@ suite('leetcode-codegen', () => {
         test('contains <<SOLUTION>> marker', () => assert.ok(out().includes('<<SOLUTION>>')));
     });
 
-    // ── generateBoilerplate — JavaScript ──────────────────────────────────────
+    // ── starter code — JavaScript ──────────────────────────────────────
 
-    suite('generateBoilerplate — JavaScript', () => {
-        const out = () => generateBoilerplate(fixture(), 'javascript');
+    suite('starter code — JavaScript', () => {
+        const out = () => built.starter(fixture(), 'javascript');
 
         test('declares function with parsed param names', () => {
             const src = out();
@@ -109,51 +107,51 @@ suite('leetcode-codegen', () => {
         test('contains <<SOLUTION>> marker', () => assert.ok(out().includes('<<SOLUTION>>')));
 
         test('a functions: override names the function instead of functionName', () => {
-            const src = generateBoilerplate(fixture({ functions: { javascript: 'twoSumImpl' } }), 'javascript');
+            const src = built.starter(fixture({ functions: { javascript: 'twoSumImpl' } }), 'javascript');
             assert.ok(/function\s+twoSumImpl\(nums,\s*target\)/.test(src));
         });
     });
 
-    // ── jsonToLiteral ─────────────────────────────────────────────────────────
+    // ── literals ─────────────────────────────────────────────────────────
 
-    suite('jsonToLiteral', () => {
+    suite('literals', () => {
         test('number → number literal in all languages', () => {
-            assert.strictEqual(jsonToLiteral(42, 'java'),       '42');
-            assert.strictEqual(jsonToLiteral(42, 'python'),     '42');
-            assert.strictEqual(jsonToLiteral(42, 'javascript'), '42');
+            assert.strictEqual(built.literals('java').write(42),       '42');
+            assert.strictEqual(built.literals('python').write(42),     '42');
+            assert.strictEqual(built.literals('javascript').write(42), '42');
         });
 
         test('string → quoted in Java/JS, quoted in Python', () => {
-            assert.strictEqual(jsonToLiteral('hi', 'java'),       '"hi"');
-            assert.strictEqual(jsonToLiteral('hi', 'javascript'), '"hi"');
-            assert.strictEqual(jsonToLiteral('hi', 'python'),     '"hi"');
+            assert.strictEqual(built.literals('java').write('hi'),       '"hi"');
+            assert.strictEqual(built.literals('javascript').write('hi'), '"hi"');
+            assert.strictEqual(built.literals('python').write('hi'),     '"hi"');
         });
 
         test('int array → new int[]{…} for Java, [..] for Python/JS', () => {
-            assert.strictEqual(jsonToLiteral([1, 2, 3], 'java'),       'new int[]{1, 2, 3}');
-            assert.strictEqual(jsonToLiteral([1, 2, 3], 'python'),     '[1, 2, 3]');
-            assert.strictEqual(jsonToLiteral([1, 2, 3], 'javascript'), '[1, 2, 3]');
+            assert.strictEqual(built.literals('java').write([1, 2, 3]),       'new int[]{1, 2, 3}');
+            assert.strictEqual(built.literals('python').write([1, 2, 3]),     '[1, 2, 3]');
+            assert.strictEqual(built.literals('javascript').write([1, 2, 3]), '[1, 2, 3]');
         });
 
         test('nested array → nested literal for Python and JavaScript', () => {
-            assert.strictEqual(jsonToLiteral([[1, 2], [3]], 'python'),     '[[1, 2], [3]]');
-            assert.strictEqual(jsonToLiteral([[1, 2], [3]], 'javascript'), '[[1, 2], [3]]');
+            assert.strictEqual(built.literals('python').write([[1, 2], [3]]),     '[[1, 2], [3]]');
+            assert.strictEqual(built.literals('javascript').write([[1, 2], [3]]), '[[1, 2], [3]]');
         });
 
         test('Java array literals carry a real element type', () => {
             // `new Object[]{new int[]{…}}` does not compile against an `int[][]` param.
             assert.strictEqual(
-                jsonToLiteral([[1, 2], [3]], 'java'),
+                built.literals('java').write([[1, 2], [3]]),
                 'new int[][]{new int[]{1, 2}, new int[]{3}}',
             );
-            assert.strictEqual(jsonToLiteral(['a', 'b'], 'java'),   'new String[]{"a", "b"}');
-            assert.strictEqual(jsonToLiteral([true, false], 'java'), 'new boolean[]{true, false}');
-            assert.strictEqual(jsonToLiteral([1.5, 2.5], 'java'),    'new double[]{1.5, 2.5}');
+            assert.strictEqual(built.literals('java').write(['a', 'b']),   'new String[]{"a", "b"}');
+            assert.strictEqual(built.literals('java').write([true, false]), 'new boolean[]{true, false}');
+            assert.strictEqual(built.literals('java').write([1.5, 2.5]),    'new double[]{1.5, 2.5}');
         });
 
         test('a heterogeneous or untyped empty Java array degrades to Object[]', () => {
-            assert.strictEqual(jsonToLiteral([], 'java'),       'new Object[]{}');
-            assert.strictEqual(jsonToLiteral([1, 'a'], 'java'), 'new Object[]{1, "a"}');
+            assert.strictEqual(built.literals('java').write([]),       'new Object[]{}');
+            assert.strictEqual(built.literals('java').write([1, 'a']), 'new Object[]{1, "a"}');
         });
 
         /**
@@ -164,29 +162,29 @@ suite('leetcode-codegen', () => {
          * compile, and "no items" is the first edge case anyone writes.
          */
         test('an empty Java array takes its element type from the declared param', () => {
-            assert.strictEqual(jsonToLiteral([], 'java', 'int[]'),    'new int[]{}');
-            assert.strictEqual(jsonToLiteral([], 'java', 'string[]'), 'new String[]{}');
-            assert.strictEqual(jsonToLiteral([], 'java', 'bool[]'),   'new boolean[]{}');
-            assert.strictEqual(jsonToLiteral([], 'java', 'int[][]'),  'new int[][]{}');
+            assert.strictEqual(built.literals('java').write([], 'int[]'),    'new int[]{}');
+            assert.strictEqual(built.literals('java').write([], 'string[]'), 'new String[]{}');
+            assert.strictEqual(built.literals('java').write([], 'bool[]'),   'new boolean[]{}');
+            assert.strictEqual(built.literals('java').write([], 'int[][]'),  'new int[][]{}');
         });
 
         test('a declared type never overrides what the contents already prove', () => {
-            assert.strictEqual(jsonToLiteral([1, 2], 'java', 'int[]'), 'new int[]{1, 2}');
+            assert.strictEqual(built.literals('java').write([1, 2], 'int[]'), 'new int[]{1, 2}');
             assert.strictEqual(
-                jsonToLiteral([[1], [2]], 'java', 'int[][]'),
+                built.literals('java').write([[1], [2]], 'int[][]'),
                 'new int[][]{new int[]{1}, new int[]{2}}',
             );
         });
 
         test('a declared non-array type changes nothing', () => {
-            assert.strictEqual(jsonToLiteral([], 'java', 'int'), 'new Object[]{}');
-            assert.strictEqual(jsonToLiteral([], 'python', 'int[]'), '[]');
-            assert.strictEqual(jsonToLiteral([], 'rust', 'int[]'), 'vec![]');
+            assert.strictEqual(built.literals('java').write([], 'int'), 'new Object[]{}');
+            assert.strictEqual(built.literals('python').write([], 'int[]'), '[]');
+            assert.strictEqual(built.literals('rust').write([], 'int[]'), 'vec![]');
         });
 
         test('object → JSON for JS, dict for Python', () => {
-            assert.strictEqual(jsonToLiteral({ a: 1 }, 'javascript'), '{"a": 1}');
-            assert.strictEqual(jsonToLiteral({ a: 1 }, 'python'),     '{"a": 1}');
+            assert.strictEqual(built.literals('javascript').write({ a: 1 }), '{"a": 1}');
+            assert.strictEqual(built.literals('python').write({ a: 1 }),     '{"a": 1}');
         });
     });
 

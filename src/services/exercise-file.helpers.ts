@@ -1,6 +1,7 @@
 import { EXERCISE_FILE_PREFIX, SOLUTION_HINT, SOLUTION_MARKER } from '../types/constants.js';
 import type { ParsedLeetCode } from '../types/leetcode.types.js';
-import { generateBoilerplate } from './leetcode-codegen.service.js';
+import { FunctionSignature } from '../exercise/function-signature.js';
+import { languages } from './languages.js';
 import { extForLang, resolveLangId } from './language-map.service.js';
 
 /** Languages whose line comment is `#` rather than `//`. */
@@ -10,7 +11,7 @@ const HASH_COMMENT_LANGS = new Set(['python', 'ruby', 'shellscript', 'perl', 'r'
  * Resolve the starter source the solver begins from for `langId`.
  *
  * Prefers a `# Setup` stub authored on the artifact. Falls back to the built-in
- * `generateBoilerplate()` wrapper with its `<<SOLUTION>>` marker swapped for a
+ * language's `StarterTemplate` wrapper with its `<<SOLUTION>>` marker swapped for a
  * language-appropriate `// solution here` comment, so the file is never handed
  * to the editor with a literal marker in it.
  *
@@ -26,7 +27,7 @@ export function resolveStarterCode(parsed: ParsedLeetCode, langId: string): stri
 	const setup = parsed.setups.find(s => resolveLangId(s.language) === langId);
 	if (setup) { return setup.code; }
 
-	const boilerplate = generateBoilerplate(parsed, langId);
+	const boilerplate = languages.find(langId)?.starter.write(new FunctionSignature(parsed, langId));
 	if (!boilerplate) { return ''; }
 
 	const prefix = HASH_COMMENT_LANGS.has(langId) ? '#' : '//';

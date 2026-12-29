@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { activeChallenge, endChallenge } from '../services/leetcode-challenge.service.js';
 import { appendAttempt } from '../services/attempts-writer.service.js';
 import { patchFrontmatterField } from '../services/frontmatter-patcher.service.js';
-import { escapeRe } from '../services/leetcode-candidate.helpers.js';
+import { escapeRe } from '../utils/regex.helpers.js';
 import {
 	renderLeetCodePreviewHtml,
 	renderTestResultsHtml,

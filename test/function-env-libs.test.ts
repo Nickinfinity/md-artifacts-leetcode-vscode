@@ -1,13 +1,16 @@
 import * as assert from 'node:assert';
+import { BuiltLanguages } from './support/built-languages.js';
 import * as path from 'node:path';
-import { javaFunctionEnv } from '../src/services/test-envs/function/java.env.js';
-import { javascriptFunctionEnv } from '../src/services/test-envs/function/javascript.env.js';
-import { pythonFunctionEnv } from '../src/services/test-envs/function/python.env.js';
-import { rustFunctionEnv } from '../src/services/test-envs/function/rust.env.js';
-import { typescriptFunctionEnv } from '../src/services/test-envs/function/typescript.env.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
-import type { EnvContext, TestEnv } from '../src/services/test-envs/env.types.js';
+import type { EnvContext, BatchEnvironment } from '../src/grading/environment.js';
 import type { ParsedLeetCode } from '../src/types/leetcode.types.js';
+
+const built = new BuiltLanguages();
+const javaEnv = built.env('java');
+const javascriptEnv = built.env('javascript');
+const pythonEnv = built.env('python');
+const rustEnv = built.env('rust');
+const typescriptEnv = built.env('typescript');
 
 /**
  * How each `function` environment consumes a resolved library directory.
@@ -38,7 +41,7 @@ suite('function envs — library consumption', () => {
 		};
 	}
 
-	function contextFor(env: TestEnv, libDir?: string, libs?: Record<string, string[]>): EnvContext {
+	function contextFor(env: BatchEnvironment, libDir?: string, libs?: Record<string, string[]>): EnvContext {
 		return {
 			parsed: artifact(libs),
 			langId: env.language,
@@ -48,13 +51,13 @@ suite('function envs — library consumption', () => {
 		};
 	}
 
-	const envs: TestEnv[] = [
-		javaFunctionEnv, pythonFunctionEnv, javascriptFunctionEnv, typescriptFunctionEnv,
+	const envs: BatchEnvironment[] = [
+		javaEnv, pythonEnv, javascriptEnv, typescriptEnv,
 	];
 
 	suite('no libDir — every existing path is byte-identical', () => {
 
-		for (const env of [...envs, rustFunctionEnv]) {
+		for (const env of [...envs, rustEnv]) {
 			test(`${env.language} emits exactly what it always did`, () => {
 				const program = env.emit(contextFor(env));
 
@@ -64,7 +67,7 @@ suite('function envs — library consumption', () => {
 		}
 
 		test('rust keeps the bare rustc shape', () => {
-			const program = rustFunctionEnv.emit(contextFor(rustFunctionEnv));
+			const program = rustEnv.emit(contextFor(rustEnv));
 
 			assert.strictEqual(program.compile, 'rustc -O runner.rs -o runner');
 			assert.strictEqual(program.run, './runner');
@@ -75,8 +78,8 @@ suite('function envs — library consumption', () => {
 	suite('with libDir — variables only', () => {
 
 		test('python resolves the venv interpreter through PATH', () => {
-			const program = pythonFunctionEnv.emit(
-				contextFor(pythonFunctionEnv, '/cache/pip-1', { python: ['numpy>=2'] }),
+			const program = pythonEnv.emit(
+				contextFor(pythonEnv, '/cache/pip-1', { python: ['numpy>=2'] }),
 			);
 
 			assert.strictEqual(program.pathPrepend, path.join('/cache/pip-1', 'bin'));
@@ -90,8 +93,8 @@ suite('function envs — library consumption', () => {
 		 * just compiled into the temp dir.
 		 */
 		test('java gets a classpath that still contains the temp dir', () => {
-			const program = javaFunctionEnv.emit(
-				contextFor(javaFunctionEnv, '/cache/maven-1', { java: ['com.google.guava:guava:33.3.1-jre'] }),
+			const program = javaEnv.emit(
+				contextFor(javaEnv, '/cache/maven-1', { java: ['com.google.guava:guava:33.3.1-jre'] }),
 			);
 
 			assert.strictEqual(
@@ -102,10 +105,10 @@ suite('function envs — library consumption', () => {
 			// `-cp` on the command line would override CLASSPATH outright, so the
 			// libs path drops it and lets the variable govern.
 			assert.strictEqual(program.run, 'java Runner');
-			assert.strictEqual(javaFunctionEnv.emit(contextFor(javaFunctionEnv)).run, 'java -cp . Runner');
+			assert.strictEqual(javaEnv.emit(contextFor(javaEnv)).run, 'java -cp . Runner');
 		});
 
-		for (const env of [javascriptFunctionEnv, typescriptFunctionEnv]) {
+		for (const env of [javascriptEnv, typescriptEnv]) {
 			test(`${env.language} resolves node modules by NODE_PATH alone`, () => {
 				const before = env.emit(contextFor(env));
 				const after = env.emit(contextFor(env, '/cache/pnpm-1', { [env.language]: ['left-pad@1.0.0'] }));
@@ -130,7 +133,7 @@ suite('function envs — library consumption', () => {
 		const libs = { rust: ['serde@^1+derive'] };
 
 		test('libs switch the emit to a Cargo project', () => {
-			const program = rustFunctionEnv.emit(contextFor(rustFunctionEnv, '/cache/cargo-1', libs));
+			const program = rustEnv.emit(contextFor(rustEnv, '/cache/cargo-1', libs));
 
 			assert.deepStrictEqual(
 				program.files.map(f => f.name).sort(),
@@ -150,13 +153,13 @@ suite('function envs — library consumption', () => {
 		 * would spend a case budget on a link and fold it into case 0's timing.
 		 */
 		test('the build happens in the compile step, not inside run', () => {
-			const program = rustFunctionEnv.emit(contextFor(rustFunctionEnv, '/cache/cargo-1', libs));
+			const program = rustEnv.emit(contextFor(rustEnv, '/cache/cargo-1', libs));
 
 			assert.strictEqual(program.compile, 'cargo build --offline --release --quiet');
 		});
 
 		test('the run command names no path into target/', () => {
-			const program = rustFunctionEnv.emit(contextFor(rustFunctionEnv, '/cache/cargo-1', libs));
+			const program = rustEnv.emit(contextFor(rustEnv, '/cache/cargo-1', libs));
 
 			assert.strictEqual(program.run, 'cargo run --offline --release --quiet');
 			assert.strictEqual(program.run.includes('/cache'), false);
@@ -164,14 +167,14 @@ suite('function envs — library consumption', () => {
 		});
 
 		test('the declared crate reaches the manifest with its features', () => {
-			const program = rustFunctionEnv.emit(contextFor(rustFunctionEnv, '/cache/cargo-1', libs));
+			const program = rustEnv.emit(contextFor(rustEnv, '/cache/cargo-1', libs));
 			const manifest = program.files.find(f => f.name === 'Cargo.toml')?.content ?? '';
 
 			assert.match(manifest, /^serde = \{ version = "\^1", features = \["derive"\] \}$/m);
 		});
 
 		test('the candidate is still written verbatim, as its own unit', () => {
-			const program = rustFunctionEnv.emit(contextFor(rustFunctionEnv, '/cache/cargo-1', libs));
+			const program = rustEnv.emit(contextFor(rustEnv, '/cache/cargo-1', libs));
 			const solution = program.files.find(f => f.name === path.join('src', 'solution.rs'))?.content ?? '';
 
 			assert.match(solution, /pub fn identity\(n: i32\) -> i32 \{ n \}/);
@@ -179,9 +182,9 @@ suite('function envs — library consumption', () => {
 
 		/** Concurrent suites share one target dir; equal names overwrite one binary. */
 		test('two runs of different code get different package names', () => {
-			const one = rustFunctionEnv.emit(contextFor(rustFunctionEnv, '/cache/cargo-1', libs));
-			const other = rustFunctionEnv.emit({
-				...contextFor(rustFunctionEnv, '/cache/cargo-1', libs),
+			const one = rustEnv.emit(contextFor(rustEnv, '/cache/cargo-1', libs));
+			const other = rustEnv.emit({
+				...contextFor(rustEnv, '/cache/cargo-1', libs),
 				code: 'fn identity(n: i32) -> i32 { n + 0 }',
 			});
 

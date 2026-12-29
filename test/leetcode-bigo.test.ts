@@ -1,8 +1,8 @@
 import * as assert from 'node:assert';
-import { estimateBigO } from '../src/services/leetcode-bigo.service.js';
+import { complexity } from '../src/services/languages.js';
 
 /**
- * Unit tests for the static Big-O heuristic — `estimateBigO`.
+ * Unit tests for the static Big-O heuristic — `ComplexityEstimator`.
  *
  * This is a heuristic over source text, not a real complexity analyser: it
  * counts loop nesting, spots self-recursion, and recognises a handful of
@@ -10,7 +10,7 @@ import { estimateBigO } from '../src/services/leetcode-bigo.service.js';
  * (depth → notation) and the confidence downgrades, across all three
  * supported languages.
  */
-suite('leetcode-bigo: estimateBigO', () => {
+suite('leetcode-bigo: ComplexityEstimator', () => {
 
 	// ── no loop → O(1) ───────────────────────────────────────────────────────
 
@@ -22,21 +22,21 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn a + b;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'java');
+			const r = complexity.estimate(code, 'java');
 			assert.strictEqual(r.notation, 'O(1)');
 			assert.strictEqual(r.confidence, 'high');
 		});
 
 		test('python: straight-line arithmetic is O(1), high confidence', () => {
 			const code = 'def f(a, b):\n\treturn a + b';
-			const r = estimateBigO(code, 'python');
+			const r = complexity.estimate(code, 'python');
 			assert.strictEqual(r.notation, 'O(1)');
 			assert.strictEqual(r.confidence, 'high');
 		});
 
 		test('javascript: straight-line arithmetic is O(1), high confidence', () => {
 			const code = 'function f(a, b) {\n\treturn a + b;\n}';
-			const r = estimateBigO(code, 'javascript');
+			const r = complexity.estimate(code, 'javascript');
 			assert.strictEqual(r.notation, 'O(1)');
 			assert.strictEqual(r.confidence, 'high');
 		});
@@ -56,7 +56,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn sum;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'java');
+			const r = complexity.estimate(code, 'java');
 			assert.strictEqual(r.notation, 'O(n)');
 			assert.strictEqual(r.confidence, 'high');
 		});
@@ -69,7 +69,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\t\ttotal += x',
 				'\treturn total',
 			].join('\n');
-			const r = estimateBigO(code, 'python');
+			const r = complexity.estimate(code, 'python');
 			assert.strictEqual(r.notation, 'O(n)');
 			assert.strictEqual(r.confidence, 'high');
 		});
@@ -85,7 +85,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn sum;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'javascript');
+			const r = complexity.estimate(code, 'javascript');
 			assert.strictEqual(r.notation, 'O(n)');
 			assert.strictEqual(r.confidence, 'high');
 		});
@@ -107,7 +107,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn count;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'java');
+			const r = complexity.estimate(code, 'java');
 			assert.strictEqual(r.notation, 'O(n^2)');
 		});
 
@@ -120,7 +120,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\t\t\tcount += 1',
 				'\treturn count',
 			].join('\n');
-			const r = estimateBigO(code, 'python');
+			const r = complexity.estimate(code, 'python');
 			assert.strictEqual(r.notation, 'O(n^2)');
 		});
 
@@ -136,7 +136,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn count;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'javascript');
+			const r = complexity.estimate(code, 'javascript');
 			assert.strictEqual(r.notation, 'O(n^2)');
 		});
 	});
@@ -159,7 +159,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn count;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'java');
+			const r = complexity.estimate(code, 'java');
 			assert.strictEqual(r.notation, 'O(n^3)');
 		});
 
@@ -173,7 +173,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\t\t\t\tcount += 1',
 				'\treturn count',
 			].join('\n');
-			const r = estimateBigO(code, 'python');
+			const r = complexity.estimate(code, 'python');
 			assert.strictEqual(r.notation, 'O(n^3)');
 		});
 
@@ -191,7 +191,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn count;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'javascript');
+			const r = complexity.estimate(code, 'javascript');
 			assert.strictEqual(r.notation, 'O(n^3)');
 		});
 	});
@@ -212,7 +212,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\tcount',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'rust');
+			const r = complexity.estimate(code, 'rust');
 			assert.strictEqual(r.notation, 'O(n^2)');
 		});
 
@@ -226,7 +226,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\tsum',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'rust');
+			const r = complexity.estimate(code, 'rust');
 			assert.strictEqual(r.notation, 'O(n)');
 		});
 
@@ -242,7 +242,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\tsum',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'rust');
+			const r = complexity.estimate(code, 'rust');
 			assert.strictEqual(r.notation, 'O(n)');
 		});
 
@@ -260,7 +260,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\ti',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'rust');
+			const r = complexity.estimate(code, 'rust');
 			assert.strictEqual(r.notation, 'O(n)');
 		});
 
@@ -275,7 +275,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\t}',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'rust');
+			const r = complexity.estimate(code, 'rust');
 			assert.strictEqual(r.notation, 'O(n^2)');
 		});
 
@@ -291,7 +291,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\tc',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'rust');
+			const r = complexity.estimate(code, 'rust');
 			assert.strictEqual(r.notation, 'O(n)');
 		});
 
@@ -306,7 +306,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\tc',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'rust');
+			const r = complexity.estimate(code, 'rust');
 			assert.strictEqual(r.notation, 'O(n^2)');
 		});
 
@@ -314,7 +314,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 		// with a loop keyword must not open a loop body.
 		test('rust: an identifier prefixed with a loop keyword is not a loop', () => {
 			const code = 'fn f() -> usize { let x = looper_state { a: 1 }; 0 }';
-			const r = estimateBigO(code, 'rust');
+			const r = complexity.estimate(code, 'rust');
 			assert.strictEqual(r.notation, 'O(1)');
 		});
 
@@ -332,13 +332,13 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\tc',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'rust');
+			const r = complexity.estimate(code, 'rust');
 			assert.strictEqual(r.notation, 'O(n)');
 		});
 
 		test('rust: a genuine char literal is still stripped, so its braces never count', () => {
 			const code = "fn f() -> usize { let c = '{'; let d = '}'; 0 }";
-			const r = estimateBigO(code, 'rust');
+			const r = complexity.estimate(code, 'rust');
 			assert.strictEqual(r.notation, 'O(1)');
 		});
 	});
@@ -349,7 +349,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 
 		test('javascript: a single-quoted string containing loop syntax is ignored', () => {
 			const code = "function f() { const s = 'for (;;) { for (;;) {} }'; return s; }";
-			const r = estimateBigO(code, 'javascript');
+			const r = complexity.estimate(code, 'javascript');
 			assert.strictEqual(r.notation, 'O(1)');
 		});
 	});
@@ -368,7 +368,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn nums;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'java');
+			const r = complexity.estimate(code, 'java');
 			assert.strictEqual(r.notation, 'O(n log n)');
 			assert.strictEqual(r.confidence, 'medium');
 		});
@@ -381,7 +381,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\t\tnums[i] *= 2',
 				'\treturn nums',
 			].join('\n');
-			const r = estimateBigO(code, 'python');
+			const r = complexity.estimate(code, 'python');
 			assert.strictEqual(r.notation, 'O(n log n)');
 			assert.strictEqual(r.confidence, 'medium');
 		});
@@ -396,14 +396,14 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn nums;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'javascript');
+			const r = complexity.estimate(code, 'javascript');
 			assert.strictEqual(r.notation, 'O(n log n)');
 			assert.strictEqual(r.confidence, 'medium');
 		});
 
 		test('a bare sort call with no explicit loop is still O(n log n)', () => {
 			const code = 'def f(nums):\n\treturn sorted(nums)';
-			const r = estimateBigO(code, 'python');
+			const r = complexity.estimate(code, 'python');
 			assert.strictEqual(r.notation, 'O(n log n)');
 		});
 	});
@@ -419,7 +419,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn fib(n - 1) + fib(n - 2);',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'java', 'fib');
+			const r = complexity.estimate(code, 'java', 'fib');
 			assert.strictEqual(r.notation, 'O(2^n)?');
 			assert.strictEqual(r.confidence, 'low');
 		});
@@ -431,7 +431,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\t\treturn n',
 				'\treturn fib(n - 1) + fib(n - 2)',
 			].join('\n');
-			const r = estimateBigO(code, 'python', 'fib');
+			const r = complexity.estimate(code, 'python', 'fib');
 			assert.strictEqual(r.notation, 'O(2^n)?');
 			assert.strictEqual(r.confidence, 'low');
 		});
@@ -443,7 +443,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn fib(n - 1) + fib(n - 2);',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'javascript', 'fib');
+			const r = complexity.estimate(code, 'javascript', 'fib');
 			assert.strictEqual(r.notation, 'O(2^n)?');
 			assert.strictEqual(r.confidence, 'low');
 		});
@@ -455,7 +455,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn fib(n - 1) + fib(n - 2);',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'javascript');
+			const r = complexity.estimate(code, 'javascript');
 			assert.notStrictEqual(r.notation, 'O(2^n)?');
 		});
 	});
@@ -471,7 +471,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn s.length();',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'java');
+			const r = complexity.estimate(code, 'java');
 			assert.strictEqual(r.notation, 'O(1)');
 		});
 
@@ -481,7 +481,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\ts = "for i in range(n): pass"  # while True: pass',
 				'\treturn len(s)',
 			].join('\n');
-			const r = estimateBigO(code, 'python');
+			const r = complexity.estimate(code, 'python');
 			assert.strictEqual(r.notation, 'O(1)');
 		});
 
@@ -492,7 +492,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn s.length;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'javascript');
+			const r = complexity.estimate(code, 'javascript');
 			assert.strictEqual(r.notation, 'O(1)');
 		});
 	});
@@ -510,7 +510,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn -1;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'java');
+			const r = complexity.estimate(code, 'java');
 			assert.strictEqual(r.notation, 'O(n)');
 			assert.strictEqual(r.confidence, 'medium');
 		});
@@ -523,7 +523,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\t\t\treturn i',
 				'\treturn -1',
 			].join('\n');
-			const r = estimateBigO(code, 'python');
+			const r = complexity.estimate(code, 'python');
 			assert.strictEqual(r.notation, 'O(n)');
 			assert.strictEqual(r.confidence, 'medium');
 		});
@@ -537,7 +537,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn -1;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'javascript');
+			const r = complexity.estimate(code, 'javascript');
 			assert.strictEqual(r.notation, 'O(n)');
 			assert.strictEqual(r.confidence, 'medium');
 		});
@@ -557,7 +557,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn hits;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'java');
+			const r = complexity.estimate(code, 'java');
 			assert.strictEqual(r.notation, 'O(n)');
 			assert.strictEqual(r.confidence, 'medium');
 		});
@@ -570,7 +570,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\t\thits += nums.count(target)',
 				'\treturn hits',
 			].join('\n');
-			const r = estimateBigO(code, 'python');
+			const r = complexity.estimate(code, 'python');
 			assert.strictEqual(r.notation, 'O(n)');
 			assert.strictEqual(r.confidence, 'medium');
 		});
@@ -585,7 +585,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 				'\treturn result;',
 				'}',
 			].join('\n');
-			const r = estimateBigO(code, 'javascript');
+			const r = complexity.estimate(code, 'javascript');
 			assert.strictEqual(r.notation, 'O(n)');
 			assert.strictEqual(r.confidence, 'medium');
 		});
@@ -602,7 +602,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 			'\treturn -1;',
 			'}',
 		].join('\n');
-		const r = estimateBigO(code, 'javascript');
+		const r = complexity.estimate(code, 'javascript');
 		assert.strictEqual(r.notation, 'O(n)');
 		assert.strictEqual(r.confidence, 'low');
 	});
@@ -614,7 +614,7 @@ suite('leetcode-bigo: estimateBigO', () => {
 	// registry enrolls a language here automatically. Ruby is genuinely absent.
 	test('an unsupported language reports low confidence rather than guessing', () => {
 		const code = 'def f(n) = n';
-		const r = estimateBigO(code, 'ruby');
+		const r = complexity.estimate(code, 'ruby');
 		assert.strictEqual(r.confidence, 'low');
 		assert.ok(r.reason.length > 0);
 	});
@@ -623,7 +623,11 @@ suite('leetcode-bigo: estimateBigO', () => {
 
 	test('reason is always a non-empty explanatory string', () => {
 		const code = 'function f() { return 1; }';
-		const r = estimateBigO(code, 'javascript');
+		const r = complexity.estimate(code, 'javascript');
 		assert.ok(r.reason.length > 0);
 	});
+	test('a function name that is not a pattern still gives an estimate', () => {
+		assert.strictEqual(complexity.estimate('return 1;', 'java', 'f(').notation, 'O(1)');
+	});
+
 });

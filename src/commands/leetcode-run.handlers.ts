@@ -1,7 +1,8 @@
 import * as vscode from 'vscode';
 import * as fs from 'node:fs/promises';
 import { activeChallenge, type ChallengeSession, claimSubmission, endChallenge, releaseSubmission } from '../services/leetcode-challenge.service.js';
-import { buildExecutable } from '../services/leetcode-candidate.helpers.js';
+import { candidates, complexity } from '../services/languages.js';
+import { FunctionSignature } from '../exercise/function-signature.js';
 import { projectGradeRefusal } from './leetcode-run.helpers.js';
 import {
 	finishChallenge,
@@ -20,13 +21,11 @@ import {
 	tagSuiteKinds,
 } from '../services/leetcode-suite.helpers.js';
 import { resolveLangId } from '../services/language-map.service.js';
-import { functionNameFor } from '../services/leetcode-parser.service.js';
-import { estimateBigO } from '../services/leetcode-bigo.service.js';
 import { isBatchEnv, testEnvFor } from '../services/test-envs/env.registry.js';
 import { entryFileFor } from '../services/test-envs/program/make-program-env.js';
 import { isProgramSuite, programLanguageOf, runProgramSuite } from '../services/test-envs/program/program.runner.js';
 import { resolveContained } from '../services/test-envs/project/files.writer.js';
-import type { TestEnv } from '../services/test-envs/env.types.js';
+import type { BatchEnvironment } from '../grading/environment.js';
 import {
 	renderBigOEstimateHtml,
 	renderProjectResultsHtml,
@@ -92,7 +91,7 @@ export async function handleRunTests(ctx: PanelCtx): Promise<void> {
 	if (!await runtimeReady(lang, env)) { return; }
 
 	const cases   = publicSuite(ctx.parsed);
-	const source  = buildExecutable(ctx.parsed, langId, code);
+	const source  = candidates.build(ctx.parsed, langId, code);
 	const results = tagSuiteKinds(await runSuite(source, cases, ctx.parsed, env), cases.length);
 	postResults(ctx, results);
 
@@ -303,14 +302,14 @@ export async function handleSubmit(ctx: PanelCtx, language: string | undefined):
 		return;
 	}
 
-	const source  = buildExecutable(ctx.parsed, langId, code);
+	const source  = candidates.build(ctx.parsed, langId, code);
 	const results = tagSuiteKinds(
 		await runSuite(source, submitSuite(ctx.parsed), ctx.parsed, env),
 		publicCount(ctx.parsed),
 	);
 	// Heuristic, not a verdict — computed once per Submit from the same buffer
-	// that was graded, never from Run Tests. See leetcode-bigo.service.ts.
-	const bigO = estimateBigO(code, langId, functionNameFor(ctx.parsed, langId));
+	// that was graded, never from Run Tests. See `ComplexityEstimator`.
+	const bigO = complexity.estimate(code, langId, new FunctionSignature(ctx.parsed, langId).name);
 	const html = renderTestResultsHtml(results) + renderBigOEstimateHtml(bigO);
 
 	const allPassed = results.length > 0 && results.every(r => r.passed);
@@ -497,7 +496,7 @@ export async function discardChallenge(tempFileUri: vscode.Uri | null): Promise<
 // ── Preflight ─────────────────────────────────────────────────────────────────
 
 /** Everything a run needs, once the language has been validated. */
-interface RunSetup { langId: string; lang: LanguageConfig; env: TestEnv }
+interface RunSetup { langId: string; lang: LanguageConfig; env: BatchEnvironment }
 
 /**
  * Resolve the language to a `(runner, env)` pair, reporting why if impossible.
@@ -555,14 +554,14 @@ function resolveRunSetup(ctx: PanelCtx, language: string | undefined): RunSetup 
  * @returns True when the suite can actually be executed.
  *
  * @example
- * await runtimeReady(LANGUAGES.python, pythonFunctionEnv);
+ * await runtimeReady(LANGUAGES.python, env);
  */
-async function runtimeReady(lang: LanguageConfig, env: TestEnv | null): Promise<boolean> {
+async function runtimeReady(lang: LanguageConfig, env: BatchEnvironment | null): Promise<boolean> {
 	if (!await detectRuntime(lang.detectCmd)) {
 		void vscode.window.showErrorMessage(`Runtime not found. Install ${lang.displayName} to run tests.`);
 		return false;
 	}
-	// `null` for a `program` env: version gating is a `TestEnv` affordance
+	// `null` for a `program` env: version gating is a `BatchEnvironment` affordance
 	// (`requires`/`detect`) that the per-case envs do not have, so there is
 	// nothing beyond the toolchain probe above to ask.
 	if (env?.detect && !await env.detect()) {

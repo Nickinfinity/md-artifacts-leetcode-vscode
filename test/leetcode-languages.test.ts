@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
 import { LANGUAGE_TABLES, LanguageCatalog } from 'md-artifacts-client-lib-ts/core';
 import { ExerciseLanguages } from '../src/languages/exercise-languages.js';
+import { complexity, functionEnvs, languages as supports } from '../src/services/languages.js';
 import {
     isLangId,
     LANG_IDS,
@@ -106,6 +107,15 @@ suite('languages registry', () => {
             assert.strictEqual(id, 'python');
         } else {
             assert.fail('python should narrow to LangId');
+        }
+    });
+
+    // Lists, unlike `Record<LangId, …>`, do not make a missing language a compile error.
+    test('every runnable language has a support, an environment and a scanner', () => {
+        for (const id of LANG_IDS) {
+            assert.ok(supports.find(id), id);
+            assert.ok(functionEnvs.some(env => env.language === id), id);
+            assert.notStrictEqual(complexity.estimate('', id).notation, 'unknown', id);
         }
     });
 });

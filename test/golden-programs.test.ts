@@ -10,17 +10,13 @@ import type { ParsedLibSpec } from '../src/libs/lib-spec-grammar.js';
 import { CargoGrammar } from '../src/libs/cargo/cargo-grammar.js';
 import { MavenGrammar } from '../src/libs/maven/maven-grammar.js';
 import { MavenPom } from '../src/libs/maven/maven-pom.js';
-import type { EmittedProgram, TestEnv } from '../src/services/test-envs/env.types.js';
-import { javaFunctionEnv } from '../src/services/test-envs/function/java.env.js';
-import { javascriptFunctionEnv } from '../src/services/test-envs/function/javascript.env.js';
-import { pythonFunctionEnv } from '../src/services/test-envs/function/python.env.js';
-import { rustFunctionEnv } from '../src/services/test-envs/function/rust.env.js';
-import { typescriptFunctionEnv } from '../src/services/test-envs/function/typescript.env.js';
+import type { BatchEnvironment, EmittedProgram } from '../src/grading/environment.js';
 import { serializeProgramInput } from '../src/services/test-envs/program/input-channel.js';
 import { PROGRAM_ENVS, type ProgramPlan } from '../src/services/test-envs/program/make-program-env.js';
 import { renderRunnerSource, type RenderCase } from '../src/services/test-envs/project/render.driver.js';
 import { LANG_IDS, type LangId, type LibEcosystem } from '../src/types/languages.js';
 import type { ProgramChannel, ProgramConfig } from '../src/types/leetcode.types.js';
+import { BuiltLanguages } from './support/built-languages.js';
 import { GrammarExpectations } from './support/grammar-expectations.js';
 import { LibraryRig } from './support/library-rig.js';
 import { ScriptedProcesses } from './support/scripted-processes.js';
@@ -33,30 +29,32 @@ const LIB_DIR = '/lib';
 
 /** One function-environment subject: its env, a candidate and the libraries it may declare. */
 interface Subject {
-	readonly env: TestEnv;
+	readonly env: BatchEnvironment;
 	readonly code: string;
 	readonly libs: string[];
 }
 
+const built = new BuiltLanguages();
+
 const SUBJECTS: Record<LangId, Subject> = {
 	java: {
-		env: javaFunctionEnv, libs: ['com.google.guava:guava:33.3.1-jre'],
+		env: built.env('java'), libs: ['com.google.guava:guava:33.3.1-jre'],
 		code: 'import java.util.*;\n\npublic int[] twoSum(int[] nums, int target) {\n\treturn new int[] {0, 1};\n}',
 	},
 	python: {
-		env: pythonFunctionEnv, libs: ['numpy>=2,<3'],
+		env: built.env('python'), libs: ['numpy>=2,<3'],
 		code: 'def twoSum(nums, target):\n    return [0, 1]',
 	},
 	javascript: {
-		env: javascriptFunctionEnv, libs: ['lodash@^4'],
+		env: built.env('javascript'), libs: ['lodash@^4'],
 		code: 'function twoSum(nums, target) {\n\treturn [0, 1];\n}',
 	},
 	rust: {
-		env: rustFunctionEnv, libs: ['serde@^1+derive'],
+		env: built.env('rust'), libs: ['serde@^1+derive'],
 		code: 'fn twoSum(nums: Vec<i32>, target: i32) -> Vec<i32> {\n\tvec![0, 1]\n}',
 	},
 	typescript: {
-		env: typescriptFunctionEnv, libs: ['lodash@^4'],
+		env: built.env('typescript'), libs: ['lodash@^4'],
 		code: 'function twoSum(nums: number[], target: number): number[] {\n\treturn [0, 1];\n}',
 	},
 };

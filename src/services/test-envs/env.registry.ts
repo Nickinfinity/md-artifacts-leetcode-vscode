@@ -1,17 +1,13 @@
 import type { TestTypeId } from '../../types/leetcode.types.js';
 import type { LeetcodeTypeId } from '../../types/leetcode-type.js';
-import type { TestEnv } from './env.types.js';
+import type { BatchEnvironment } from '../../grading/environment.js';
+import { functionEnvs } from '../languages.js';
 import { PROGRAM_ENVS, type ProgramEnv } from './program/make-program-env.js';
-import { javaFunctionEnv } from './function/java.env.js';
-import { javascriptFunctionEnv } from './function/javascript.env.js';
-import { pythonFunctionEnv } from './function/python.env.js';
-import { rustFunctionEnv } from './function/rust.env.js';
-import { typescriptFunctionEnv } from './function/typescript.env.js';
 
 /**
  * Anything the registry can hold.
  *
- * Two execution contracts, one matrix. A `TestEnv` runs a whole suite in one
+ * Two execution contracts, one matrix. A `BatchEnvironment` runs a whole suite in one
  * process and recovers outcomes from `__LEET__` sentinel lines; a `ProgramEnv`
  * starts **one process per case** and reads each answer back from `$LEET_OUT`
  * (P5, D6). Neither can implement the other's interface without a lying stub,
@@ -23,19 +19,19 @@ import { typescriptFunctionEnv } from './function/typescript.env.js';
  *
  * Discriminate with {@link isBatchEnv} before handing one to `runSuite`.
  */
-export type RegisteredEnv = TestEnv | ProgramEnv;
+export type RegisteredEnv = BatchEnvironment | ProgramEnv;
 
 /**
  * Does this env run its whole suite in one process (`runSuite`'s contract)?
  *
  * @param env - Any registered environment.
- * @returns True for a `TestEnv`; false for a `ProgramEnv`, which needs
+ * @returns True for a `BatchEnvironment`; false for a `ProgramEnv`, which needs
  *   `runProgramSuite` and a run directory instead.
  *
  * @example
- * isBatchEnv(javaFunctionEnv); // → true
+ * isBatchEnv(environment); // → true
  */
-export function isBatchEnv(env: RegisteredEnv): env is TestEnv {
+export function isBatchEnv(env: RegisteredEnv): env is BatchEnvironment {
 	return env.type !== 'program';
 }
 
@@ -57,7 +53,7 @@ function keyFor(type: TestTypeId, language: string): string {
  * @param env - The environment to register.
  *
  * @example
- * register(javaFunctionEnv);
+ * register(environment);
  */
 export function register(env: RegisteredEnv): void {
 	registry.set(keyFor(env.type, env.language), env);
@@ -82,7 +78,7 @@ export function register(env: RegisteredEnv): void {
  * @returns The env, or `undefined` when the triple is unsupported.
  *
  * @example
- * testEnvFor('call', 'java', 'function');  // → javaFunctionEnv
+ * testEnvFor('call', 'java', 'function');  // → the Java function environment
  * testEnvFor('call', 'java', 'stack');     // → undefined — wrong shape
  * testEnvFor('class', 'java', 'function'); // → undefined
  */
@@ -129,11 +125,7 @@ export function languagesForType(type: TestTypeId, leetcodeType: LeetcodeTypeId)
 // Self-contained, zero-dependency envs. The extension has no install path, so it
 // cannot assume a JUnit jar exists on the user's machine.
 
-register(javascriptFunctionEnv);
-register(pythonFunctionEnv);
-register(javaFunctionEnv);
-register(rustFunctionEnv);
-register(typescriptFunctionEnv);
+functionEnvs.forEach(register);
 
 // A tree registers **nothing**, and that is the T3.5 correction: `project` was
 // a key in this table only because one value used to answer both axes. It is
@@ -146,7 +138,7 @@ register(typescriptFunctionEnv);
 // whose whole suite is one program.
 
 // `program` starts one process per case rather than one per suite, so it is a
-// `ProgramEnv` rather than a `TestEnv` — see `RegisteredEnv`. It registers here
+// `ProgramEnv` rather than a `BatchEnvironment` — see `RegisteredEnv`. It registers here
 // all the same, because this table is the capability matrix and a `package` +
 // `program` artifact is gradeable as of wave 2.D.
 PROGRAM_ENVS.forEach(register);

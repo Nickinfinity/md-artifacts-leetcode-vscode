@@ -127,7 +127,7 @@ suite('exercise-file', () => {
 
         // Deliberately a non-`LangId`: every runnable language has a codegen
         // template, so naming one here only holds until that language lands.
-        // `generateBoilerplate` returns '' for anything outside the registry,
+        // The starter code is '' for anything outside the language registry,
         // which is the condition this test actually cares about.
         test('a language with neither a setup nor a template yields empty source', () => {
             assert.strictEqual(resolveStarterCode(fixture(), 'ruby'), '');

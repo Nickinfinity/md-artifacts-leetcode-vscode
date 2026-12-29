@@ -48,7 +48,7 @@ if (!existsSync(distRunner)) {
 
 const { detectRuntime, runSuite } = await load('services/leetcode-runner.service.js');
 const { parseLeetCode } = await load('services/leetcode-parser.service.js');
-const { buildExecutable } = await load('services/leetcode-candidate.helpers.js');
+const { candidates } = await load('services/languages.js');
 const { publicCount, submitSuite, tagSuiteKinds } = await load('services/leetcode-suite.helpers.js');
 const { testEnvFor } = await load('services/test-envs/env.registry.js');
 const { LANGUAGES } = await load('types/languages.js');
@@ -90,7 +90,7 @@ if (env.detect && !await env.detect()) {
 
 // ── Grade: public + final, one suite ─────────────────────────────────────────
 const suite = submitSuite(parsed);
-const candidate = buildExecutable(parsed, language, readFileSync(candidatePath, 'utf-8'));
+const candidate = candidates.build(parsed, language, readFileSync(candidatePath, 'utf-8'));
 const results = tagSuiteKinds(await runSuite(candidate, suite, parsed, env), publicCount(parsed));
 
 for (const r of results) {

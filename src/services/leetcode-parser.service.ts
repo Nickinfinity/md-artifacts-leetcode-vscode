@@ -215,25 +215,3 @@ export function parseFrontmatterOnly(content: string): LeetCodeSummary {
 		tags:         fm.tags ?? [],
 	};
 }
-
-/**
- * Resolves the function name a candidate must declare in `langId`.
- *
- * Looks up `parsed.functions[langId]` (the `functions:` frontmatter override);
- * falls back to `parsed.functionName` when the map is absent or has no entry
- * for that language. Every call site that used to read `parsed.functionName`
- * directly for a specific language should call this instead.
- *
- * @param parsed - Parsed artifact carrying `functionName` and the optional map.
- * @param langId - Canonical `languageId` (already through `resolveLangId`).
- * @returns The name to declare/call for this language.
- *
- * @example
- * functionNameFor({ functionName: 'ABCheck', functions: { python: 'ab_check' }, … }, 'python');
- * // → 'ab_check'
- * functionNameFor({ functionName: 'ABCheck', functions: { python: 'ab_check' }, … }, 'java');
- * // → 'ABCheck'
- */
-export function functionNameFor(parsed: ParsedLeetCode, langId: string): string {
-	return parsed.functions?.[langId] ?? parsed.functionName;
-}

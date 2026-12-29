@@ -6,8 +6,8 @@ import type { LangId } from '../../../types/languages.js';
  * `program:` block falls back to when it declares no `entry:`
  * (`ARTIFACT_LEETCODE_FILE_FORMAT.md` §2.5.1).
  *
- * One field, deliberately — unlike `FunctionEnvSpec` (`make-function-env.ts`),
- * there is no `candidateContent`/`buildRunner` here: a `program` candidate
+ * One field, deliberately — unlike a `FunctionEnv`, there is no candidate file
+ * to shape and no driver here: a `program` candidate
  * *is* the whole program, written verbatim, with no generated driver to link
  * against it and no per-language wrapping to author. Compile/run argv and the
  * library shape swap are both derived by `selectRunner`, not per-language
@@ -22,8 +22,8 @@ export interface ProgramSpec {
 
 /**
  * The five `program` specs, one per runnable language — exhaustive over
- * `LangId` and compiler-checked via `satisfies`, the same discipline
- * `LANG_CODEGEN` uses so a sixth `LangId` cannot silently ship without one.
+ * `LangId` and compiler-checked via `satisfies`, so a sixth
+ * `LangId` cannot silently ship without one.
  *
  * The mapped type pins each entry's `language` to **its own key**, which a
  * plain `Record<LangId, ProgramSpec>` does not: that form accepts

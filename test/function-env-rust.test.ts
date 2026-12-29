@@ -1,8 +1,11 @@
 import * as assert from 'node:assert';
-import { rustFunctionEnv } from '../src/services/test-envs/function/rust.env.js';
+import { BuiltLanguages } from './support/built-languages.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
-import type { EmittedProgram } from '../src/services/test-envs/env.types.js';
+import type { EmittedProgram } from '../src/grading/environment.js';
 import type { ParsedLeetCode, TestCase } from '../src/types/leetcode.types.js';
+
+const built = new BuiltLanguages();
+const rustEnv = built.env('rust');
 
 /**
  * Unit tests for the `function × rust` environment.
@@ -35,7 +38,7 @@ suite('function × rust env', () => {
     const CODE = 'fn twoSum(nums: Vec<i32>, target: i32) -> Vec<i32> { vec![0, 1] }';
 
     const emit = (parsed = fixture(), cases = CASES, code = CODE): EmittedProgram =>
-        rustFunctionEnv.emit({ parsed, langId: 'rust', code, cases });
+        rustEnv.emit({ parsed, langId: 'rust', code, cases });
 
     const fileNamed = (p: EmittedProgram, name: string): string => {
         const f = p.files.find(x => x.name === name);
@@ -48,8 +51,8 @@ suite('function × rust env', () => {
     suite('emit — files and commands', () => {
 
         test('declares the env identity', () => {
-            assert.strictEqual(rustFunctionEnv.type, 'call');
-            assert.strictEqual(rustFunctionEnv.language, 'rust');
+            assert.strictEqual(rustEnv.type, 'call');
+            assert.strictEqual(rustEnv.language, 'rust');
         });
 
         test('emits solution.rs and runner.rs', () => {
@@ -108,9 +111,9 @@ suite('function × rust env', () => {
         });
     });
 
-    // ── candidateContent — pub rewrite ───────────────────────────────────────
+    // ── candidate file — pub rewrite ─────────────────────────────────────────
 
-    suite('candidateContent', () => {
+    suite('candidate file', () => {
 
         test('rewrites a leading `fn <name>` to `pub fn <name>`', () => {
             const solution = fileNamed(emit(), 'solution.rs');
@@ -164,7 +167,7 @@ suite('function × rust env', () => {
     suite('validate', () => {
 
         const check = (code: string): string | null =>
-            rustFunctionEnv.validate!({ parsed: fixture(), langId: 'rust', code, cases: CASES });
+            rustEnv.validate!({ parsed: fixture(), langId: 'rust', code, cases: CASES });
 
         test('a bare top-level fn passes', () => {
             assert.strictEqual(check(CODE), null);
@@ -193,12 +196,12 @@ suite('function × rust env', () => {
 
         test('a functions: override requires the overridden name, not functionName', () => {
             const parsed = fixture({ functions: { rust: 'solve' } });
-            const msg = rustFunctionEnv.validate!({ parsed, langId: 'rust', code: CODE, cases: CASES });
+            const msg = rustEnv.validate!({ parsed, langId: 'rust', code: CODE, cases: CASES });
             assert.ok(msg);
             assert.ok(/solve/.test(msg));
         });
 
-        // SEC: functionNameFor is untrusted frontmatter, spliced straight into
+        // SEC: the function name is untrusted frontmatter, spliced straight into
         // `solution::<fn>(args)` inside the generated, executed runner.rs. It is
         // currently non-exploitable only because the fn-name-must-appear-in-the-
         // candidate check below breaks compilation for an illegal name — an
@@ -207,14 +210,14 @@ suite('function × rust env', () => {
         // compile break.
         test('rejects a functions: override that is not a legal Rust identifier — nothing is emitted', () => {
             const parsed = fixture({ functions: { rust: 'twoSum(); std::process::exit(1); //' } });
-            const msg = rustFunctionEnv.validate!({ parsed, langId: 'rust', code: CODE, cases: CASES });
+            const msg = rustEnv.validate!({ parsed, langId: 'rust', code: CODE, cases: CASES });
             assert.ok(msg);
             assert.ok(/identifier/i.test(msg));
         });
 
         test('rejects a name containing a space or semicolon even if otherwise plausible', () => {
             const parsed = fixture({ functions: { rust: 'two sum' } });
-            const msg = rustFunctionEnv.validate!({ parsed, langId: 'rust', code: CODE, cases: CASES });
+            const msg = rustEnv.validate!({ parsed, langId: 'rust', code: CODE, cases: CASES });
             assert.ok(msg);
             assert.ok(/identifier/i.test(msg));
         });
@@ -224,7 +227,7 @@ suite('function × rust env', () => {
 
     suite('emit — argument literals', () => {
 
-        test('int/array/bool/string/map params render as rust literals via jsonToLiteral', () => {
+        test('int/array/bool/string/map params render as rust literals', () => {
             const parsed = fixture({
                 params: [
                     { name: 'nums', type: 'int[]' },
@@ -234,7 +237,7 @@ suite('function × rust env', () => {
             });
             const cases: TestCase[] = [{ input: { nums: [1, 2], flag: true, label: 'hi' }, expected: 0 }];
             const runner = fileNamed(
-                rustFunctionEnv.emit({
+                rustEnv.emit({
                     parsed, langId: 'rust', cases,
                     code: 'fn twoSum(nums: Vec<i32>, flag: bool, label: String) -> i32 { 0 }',
                 }),
@@ -276,19 +279,23 @@ suite('function × rust env', () => {
 
         test('round-trips an emitted result line', () => {
             assert.deepStrictEqual(
-                rustFunctionEnv.parse('__LEET__{"index":0,"actual":"[0,1]","ms":4}\n'),
+                rustEnv.parse('__LEET__{"index":0,"actual":"[0,1]","ms":4}\n'),
                 [{ index: 0, actual: '[0,1]', ms: 4 }],
             );
         });
 
         test('recovers a caught panic message', () => {
             const stdout = '__LEET__{"index":1,"error":"index out of bounds","ms":2}\n';
-            assert.strictEqual(rustFunctionEnv.parse(stdout)[0].error, 'index out of bounds');
+            assert.strictEqual(rustEnv.parse(stdout)[0].error, 'index out of bounds');
         });
 
         test('tolerates stdout truncated mid-line', () => {
             const stdout = '__LEET__{"index":0,"actual":"1","ms":0}\n__LEET__{"index":1,';
-            assert.strictEqual(rustFunctionEnv.parse(stdout).length, 1);
+            assert.strictEqual(rustEnv.parse(stdout).length, 1);
         });
+    });
+
+    test('a hostile string in a case stays inside its literal', () => {
+        built.assertStaysInLiteral('rust', String.raw`String::from("\"); System.exit(1); // \\u0022; x\n'\"` + '`")');
     });
 });

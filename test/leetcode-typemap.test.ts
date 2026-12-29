@@ -1,111 +1,116 @@
 import * as assert from 'node:assert';
-import { mapType, jsonToLiteral } from '../src/services/leetcode-codegen.service.js';
+import { JavaSyntax } from '../src/languages/java/java-syntax.js';
+import { RustSyntax } from '../src/languages/rust/rust-syntax.js';
+import { TypeScriptSyntax } from '../src/languages/typescript/typescript-syntax.js';
+import { languages } from '../src/services/languages.js';
+import { BuiltLanguages } from './support/built-languages.js';
+
+const java = new JavaSyntax();
+const rust = new RustSyntax();
+const typescript = new TypeScriptSyntax();
+const literals = new BuiltLanguages().literals('rust');
 
 /**
- * Unit tests for mapType(genericType, language): string.
+ * Unit tests for the type names of Java, Rust and TypeScript.
  *
  * Covers primitives, single + nested arrays, generic maps, and passthrough
- * fallbacks for unknown generics and unknown languages.
+ * fallbacks for unknown generics.
  */
-suite('mapType', () => {
+suite('TypeSyntax', () => {
+
+    test('a type named like a member of every object is not boxed (java)', () => {
+        assert.strictEqual(java.write('map<constructor,__proto__>'), 'Map<constructor, __proto__>');
+    });
 
     // ── Primitives ────────────────────────────────────────────────────────────
 
-    test('int → int (java)',          () => assert.strictEqual(mapType('int',    'java'),       'int'));
-    test('int → int (python)',        () => assert.strictEqual(mapType('int',    'python'),     'int'));
-    test('int → number (javascript)', () => assert.strictEqual(mapType('int',    'javascript'), 'number'));
-    test('int → i32 (rust)',          () => assert.strictEqual(mapType('int',    'rust'),       'i32'));
+    test('int → int (java)',          () => assert.strictEqual(java.write('int'),       'int'));
+    test('int → number (typescript)', () => assert.strictEqual(typescript.write('int'), 'number'));
+    test('int → i32 (rust)',          () => assert.strictEqual(rust.write('int'),       'i32'));
 
-    test('float → double (java)',     () => assert.strictEqual(mapType('float',  'java'),       'double'));
-    test('float → float (python)',    () => assert.strictEqual(mapType('float',  'python'),     'float'));
-    test('float → f64 (rust)',        () => assert.strictEqual(mapType('float',  'rust'),       'f64'));
+    test('float → double (java)',     () => assert.strictEqual(java.write('float'),       'double'));
+    test('float → f64 (rust)',        () => assert.strictEqual(rust.write('float'),       'f64'));
 
-    test('string → String (java)',    () => assert.strictEqual(mapType('string', 'java'),       'String'));
-    test('string → str (python)',     () => assert.strictEqual(mapType('string', 'python'),     'str'));
-    test('string → string (javascript)', () => assert.strictEqual(mapType('string', 'javascript'), 'string'));
-    test('string → String (rust)',    () => assert.strictEqual(mapType('string', 'rust'),       'String'));
+    test('string → String (java)',    () => assert.strictEqual(java.write('string'),       'String'));
+    test('string → string (typescript)', () => assert.strictEqual(typescript.write('string'), 'string'));
+    test('string → String (rust)',    () => assert.strictEqual(rust.write('string'),       'String'));
 
-    test('bool → boolean (java)',     () => assert.strictEqual(mapType('bool',   'java'),       'boolean'));
-    test('bool → bool (rust)',        () => assert.strictEqual(mapType('bool',   'rust'),       'bool'));
+    test('bool → boolean (java)',     () => assert.strictEqual(java.write('bool'),       'boolean'));
+    test('bool → bool (rust)',        () => assert.strictEqual(rust.write('bool'),       'bool'));
 
     // ── Arrays ────────────────────────────────────────────────────────────────
 
-    test('int[] → int[] (java)',           () => assert.strictEqual(mapType('int[]',    'java'),       'int[]'));
-    test('int[] → List[int] (python)',     () => assert.strictEqual(mapType('int[]',    'python'),     'List[int]'));
-    test('int[] → number[] (javascript)',  () => assert.strictEqual(mapType('int[]',    'javascript'), 'number[]'));
-    test('int[] → Vec<i32> (rust)',        () => assert.strictEqual(mapType('int[]',    'rust'),       'Vec<i32>'));
+    test('int[] → int[] (java)',           () => assert.strictEqual(java.write('int[]'),       'int[]'));
+    test('int[] → number[] (typescript)',  () => assert.strictEqual(typescript.write('int[]'), 'number[]'));
+    test('int[] → Vec<i32> (rust)',        () => assert.strictEqual(rust.write('int[]'),       'Vec<i32>'));
 
-    test('string[] → List[str] (python)',  () => assert.strictEqual(mapType('string[]', 'python'),     'List[str]'));
 
-    test('int[][] → int[][] (java)',                 () => assert.strictEqual(mapType('int[][]', 'java'),   'int[][]'));
-    test('int[][] → List[List[int]] (python)',       () => assert.strictEqual(mapType('int[][]', 'python'), 'List[List[int]]'));
-    test('int[][] → Vec<Vec<i32>> (rust)',           () => assert.strictEqual(mapType('int[][]', 'rust'),   'Vec<Vec<i32>>'));
+    test('int[][] → int[][] (java)',                 () => assert.strictEqual(java.write('int[][]'),   'int[][]'));
+    test('int[][] → Vec<Vec<i32>> (rust)',           () => assert.strictEqual(rust.write('int[][]'),   'Vec<Vec<i32>>'));
 
     // ── Maps ──────────────────────────────────────────────────────────────────
 
     test('map<string,int> → Map<String, Integer> (java)',     () =>
-        assert.strictEqual(mapType('map<string,int>', 'java'),       'Map<String, Integer>'));
-    test('map<string,int> → Dict[str, int] (python)',         () =>
-        assert.strictEqual(mapType('map<string,int>', 'python'),     'Dict[str, int]'));
-    test('map<string,int> → Record<string, number> (javascript)', () =>
-        assert.strictEqual(mapType('map<string,int>', 'javascript'), 'Record<string, number>'));
+        assert.strictEqual(java.write('map<string,int>'),       'Map<String, Integer>'));
+    test('map<string,int> → Record<string, number> (typescript)', () =>
+        assert.strictEqual(typescript.write('map<string,int>'), 'Record<string, number>'));
     test('map<string,int> → HashMap<String, i32> (rust)',     () =>
-        assert.strictEqual(mapType('map<string,int>', 'rust'),       'HashMap<String, i32>'));
+        assert.strictEqual(rust.write('map<string,int>'),       'HashMap<String, i32>'));
 
     // ── Edge cases ────────────────────────────────────────────────────────────
 
     test('unknown generic type returns passthrough', () => {
-        assert.strictEqual(mapType('CustomType', 'java'), 'CustomType');
+        assert.strictEqual(java.write('CustomType'), 'CustomType');
     });
 
-    test('unknown language returns the generic type as-is', () => {
-        assert.strictEqual(mapType('int', 'cobol'), 'int');
+    test('an unknown language has no support', () => {
+        assert.strictEqual(languages.find('ruby'), undefined);
     });
 
 });
 
 /**
- * Unit tests for jsonToLiteral(value, language): string — Rust literals only.
+ * Unit tests for the Rust literal writer.
  *
- * java/python/javascript coverage lives in test/leetcode-codegen.test.ts;
+ * Java, Python and JavaScript coverage lives in test/leetcode-codegen.test.ts;
  * this suite is the failing-test-first net for T2 (Rust literal support).
  */
-suite('jsonToLiteral (rust)', () => {
+suite('RustLiterals', () => {
 
     test('number and boolean unchanged (rust)', () => {
-        assert.strictEqual(jsonToLiteral(42, 'rust'), '42');
-        assert.strictEqual(jsonToLiteral(true, 'rust'), 'true');
-        assert.strictEqual(jsonToLiteral(false, 'rust'), 'false');
+        assert.strictEqual(literals.write(42), '42');
+        assert.strictEqual(literals.write(true), 'true');
+        assert.strictEqual(literals.write(false), 'false');
     });
 
     test('null → None (rust)', () => {
-        assert.strictEqual(jsonToLiteral(null, 'rust'), 'None');
+        assert.strictEqual(literals.write(null), 'None');
     });
 
     test('string → String::from("…") (rust)', () => {
-        assert.strictEqual(jsonToLiteral('hi', 'rust'), 'String::from("hi")');
+        assert.strictEqual(literals.write('hi'), 'String::from("hi")');
     });
 
     test('array → vec![…] (rust)', () => {
-        assert.strictEqual(jsonToLiteral([1, 2], 'rust'), 'vec![1, 2]');
+        assert.strictEqual(literals.write([1, 2]), 'vec![1, 2]');
     });
 
     test('nested array → vec![vec![…]] (rust)', () => {
-        assert.strictEqual(jsonToLiteral([[1, 2]], 'rust'), 'vec![vec![1, 2]]');
+        assert.strictEqual(literals.write([[1, 2]]), 'vec![vec![1, 2]]');
     });
 
     // ponytail: `[]` → `vec![]` cannot type-infer standalone; upgrade would
     // thread the declared param type through five languages — not now.
     test('empty array → vec![] (rust)', () => {
-        assert.strictEqual(jsonToLiteral([], 'rust'), 'vec![]');
+        assert.strictEqual(literals.write([]), 'vec![]');
     });
 
     test('object → HashMap::from([(String::from("k"), v), …]) (rust)', () => {
-        assert.strictEqual(jsonToLiteral({ a: 1 }, 'rust'), 'HashMap::from([(String::from("a"), 1)])');
+        assert.strictEqual(literals.write({ a: 1 }), 'HashMap::from([(String::from("a"), 1)])');
     });
 
     test('undefined → None (rust)', () => {
-        assert.strictEqual(jsonToLiteral(undefined, 'rust'), 'None');
+        assert.strictEqual(literals.write(undefined), 'None');
     });
 
     // ── Hostile-input escaping ───────────────────────────────────────────────
@@ -115,25 +120,25 @@ suite('jsonToLiteral (rust)', () => {
     // rather than post-processing JSON.stringify's output.
 
     test('rust string escapes a raw control character to \\u{…}', () => {
-        assert.strictEqual(jsonToLiteral('', 'rust'), 'String::from("\\u{1}")');
+        assert.strictEqual(literals.write(''), 'String::from("\\u{1}")');
     });
 
     test('rust string escapes a literal backspace to \\u{8}, not JSON\'s \\b', () => {
-        assert.strictEqual(jsonToLiteral('\b', 'rust'), 'String::from("\\u{8}")');
+        assert.strictEqual(literals.write('\b'), 'String::from("\\u{8}")');
     });
 
     test('rust string escapes a tab via the explicit map', () => {
-        assert.strictEqual(jsonToLiteral('\t', 'rust'), 'String::from("\\t")');
+        assert.strictEqual(literals.write('\t'), 'String::from("\\t")');
     });
 
     test('rust string escapes an embedded double quote', () => {
-        assert.strictEqual(jsonToLiteral('say "hi"', 'rust'), 'String::from("say \\"hi\\"")');
+        assert.strictEqual(literals.write('say "hi"'), 'String::from("say \\"hi\\"")');
     });
 
     test('rust string does not corrupt a backslash immediately followed by "b" — the case a regex over JSON.stringify output would mangle', () => {
         const input = 'a' + '\\' + 'b'; // three raw chars: a, backslash, b — NOT the \b escape
         const expected = 'String::from("a' + '\\\\' + 'b")'; // rustc needs \\ to mean one literal backslash
-        assert.strictEqual(jsonToLiteral(input, 'rust'), expected);
+        assert.strictEqual(literals.write(input), expected);
     });
 
 });

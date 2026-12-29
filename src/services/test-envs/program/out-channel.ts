@@ -52,7 +52,7 @@ export function mintOutChannelPath(runDir: string, index: number): string {
  * program must never read as an empty, and therefore green, result.
  *
  * The returned `actual` is already canonical JSON (sorted keys, no
- * whitespace), matching every other `TestEnv`'s contract, so `collectResults`
+ * whitespace), matching every other `BatchEnvironment`'s contract, so `collectResults`
  * can compare it against `canonicalJson(testCase.expected)` unchanged.
  *
  * @param filePath - Path minted by {@link mintOutChannelPath}.

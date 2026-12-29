@@ -1,8 +1,11 @@
 import * as assert from 'node:assert';
-import { pythonFunctionEnv } from '../src/services/test-envs/function/python.env.js';
+import { BuiltLanguages } from './support/built-languages.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
-import type { EmittedProgram } from '../src/services/test-envs/env.types.js';
+import type { EmittedProgram } from '../src/grading/environment.js';
 import type { ParsedLeetCode, TestCase } from '../src/types/leetcode.types.js';
+
+const built = new BuiltLanguages();
+const pythonEnv = built.env('python');
 
 /** Shared fixture builder for the `function × python` environment. */
 function fixture(overrides: Partial<ParsedLeetCode> = {}): ParsedLeetCode {
@@ -27,7 +30,7 @@ const CODE = 'def twoSum(nums, flag):\n    return [0, 1]';
 suite('function × python env', () => {
 
     const emit = (code = CODE): EmittedProgram =>
-        pythonFunctionEnv.emit({ parsed: fixture(), langId: 'python', code, cases: CASES });
+        pythonEnv.emit({ parsed: fixture(), langId: 'python', code, cases: CASES });
 
     const fileNamed = (p: EmittedProgram, name: string): string => {
         const f = p.files.find(x => x.name === name);
@@ -40,8 +43,8 @@ suite('function × python env', () => {
     suite('emit', () => {
 
         test('declares the env identity', () => {
-            assert.strictEqual(pythonFunctionEnv.type, 'call');
-            assert.strictEqual(pythonFunctionEnv.language, 'python');
+            assert.strictEqual(pythonEnv.type, 'call');
+            assert.strictEqual(pythonEnv.language, 'python');
         });
 
         test('writes the candidate verbatim as sol.py and a generated runner.py', () => {
@@ -80,7 +83,7 @@ suite('function × python env', () => {
             const parsed = fixture({ functions: { python: 'two_sum' } });
             const overrideCode = 'def two_sum(nums, flag):\n    return [0, 1]';
             const runner = fileNamed(
-                pythonFunctionEnv.emit({ parsed, langId: 'python', code: overrideCode, cases: CASES }),
+                pythonEnv.emit({ parsed, langId: 'python', code: overrideCode, cases: CASES }),
                 'runner.py',
             );
             assert.ok(runner.includes('__fn = getattr(__mod, "two_sum")'));
@@ -96,7 +99,7 @@ suite('function × python env', () => {
     suite('validate', () => {
 
         const check = (code: string): string | null =>
-            pythonFunctionEnv.validate!({ parsed: fixture(), langId: 'python', code, cases: CASES });
+            pythonEnv.validate!({ parsed: fixture(), langId: 'python', code, cases: CASES });
 
         test('a top-level def passes', () => {
             assert.strictEqual(check(CODE), null);
@@ -116,7 +119,7 @@ suite('function × python env', () => {
 
         test('a functions: override requires the overridden name, not functionName', () => {
             const parsed = fixture({ functions: { python: 'two_sum' } });
-            const msg = pythonFunctionEnv.validate!({
+            const msg = pythonEnv.validate!({
                 parsed, langId: 'python', code: CODE, cases: CASES,
             });
             assert.ok(msg);
@@ -130,19 +133,28 @@ suite('function × python env', () => {
 
         test('round-trips an emitted result line', () => {
             assert.deepStrictEqual(
-                pythonFunctionEnv.parse('__LEET__{"index":0,"actual":"[0,1]","ms":3}\n'),
+                pythonEnv.parse('__LEET__{"index":0,"actual":"[0,1]","ms":3}\n'),
                 [{ index: 0, actual: '[0,1]', ms: 3 }],
             );
         });
 
         test('recovers a raised exception', () => {
             const stdout = '__LEET__{"index":0,"error":"list index out of range","ms":1}\n';
-            assert.strictEqual(pythonFunctionEnv.parse(stdout)[0].error, 'list index out of range');
+            assert.strictEqual(pythonEnv.parse(stdout)[0].error, 'list index out of range');
         });
 
         test("ignores the solver's own print() output", () => {
             const stdout = 'debugging\n__LEET__{"index":0,"actual":"1","ms":0}\n';
-            assert.strictEqual(pythonFunctionEnv.parse(stdout).length, 1);
+            assert.strictEqual(pythonEnv.parse(stdout).length, 1);
         });
     });
+
+    test('a hostile string in a case stays inside its literal', () => {
+        built.assertStaysInLiteral('python', String.raw`"\"); System.exit(1); // \\u0022; x\n'\"` + '`"');
+    });
+    test('a function name that is not a pattern is refused, not thrown on', () => {
+        const message = pythonEnv.validate?.({ parsed: fixture({ functionName: 'f(' }), langId: 'python', code: '', cases: [] });
+        assert.ok(message?.startsWith('Python setup must define'), String(message));
+    });
+
 });

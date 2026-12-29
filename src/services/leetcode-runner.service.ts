@@ -8,7 +8,7 @@ import type {
 	TestCase,
 	TestResult,
 } from '../types/leetcode.types.js';
-import type { EnvContext, TestEnv } from './test-envs/env.types.js';
+import type { BatchEnvironment, EnvContext } from '../grading/environment.js';
 import type { RunFailure } from '../grading/suite-results.js';
 import type { LibEnvResult } from '../libs/lib-cache.js';
 import type { LibEcosystem } from '../types/languages.js';
@@ -133,7 +133,7 @@ export interface RunSuiteOptions {
  * - **Crash / non-zero exit** — cases that printed are kept; the rest carry the
  *   process's stderr.
  *
- * @param code   - Candidate source, already resolved by `buildExecutable`.
+ * @param code   - Candidate source, already resolved by `CandidateBuilder`.
  * @param tests  - The suite to run, in order.
  * @param parsed - Parsed artifact — supplies `test.timeoutMs` and the signature.
  * @param env    - Test environment that validates, emits, and parses.
@@ -141,10 +141,10 @@ export interface RunSuiteOptions {
  * @returns One `TestResult` per case, in the input order.
  *
  * @example
- * await runSuite(code, parsed.tests, parsed, javascriptFunctionEnv);
+ * await runSuite(code, parsed.tests, parsed, environment);
  */
 export async function runSuite(
-	code: string, tests: TestCase[], parsed: ParsedLeetCode, env: TestEnv,
+	code: string, tests: TestCase[], parsed: ParsedLeetCode, env: BatchEnvironment,
 	options: RunSuiteOptions = {},
 ): Promise<TestResult[]> {
 	if (tests.length === 0) { return []; }

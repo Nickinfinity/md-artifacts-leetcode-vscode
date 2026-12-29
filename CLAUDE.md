@@ -158,12 +158,15 @@ Exercise** is a registered placeholder; scaffolding is planned.
 src/
 ├── extension.ts        # activate() / deactivate(), command + view registration
 ├── commands/           # VS Code command handlers + run orchestration (picker, solveIt, submit)
-├── services/           # Domain logic: parse, codegen, runner, challenge/timer, vault, attempts
+├── services/           # Domain logic: parse, runner, challenge/timer, vault, attempts
 │   └── test-envs/      # (test type × language) envs, each declaring the leetcode types it serves
-│       ├── function/   # The five `function` envs, all built by makeFunctionEnv(spec)
 │       └── project/    # Multi-file, check-graded: files writer, installer, render driver, check kinds
-├── grading/            # SentinelProtocol and SuiteResults: what a suite printed → a result per case
-├── languages/          # ExerciseLanguages: names on a fence → id, runnable language, extension
+├── exercise/           # FunctionSignature: the function one language is asked to write
+├── grading/            # What a suite printed → a result per case; BatchEnvironment
+│   ├── complexity/     # The Big-O estimate, one scanner per comment and string style
+│   └── function/       # CandidateBuilder and the five `function` environments (FunctionEnv)
+├── languages/          # Fence names (ExerciseLanguages); what a runnable language gives
+│   └── <language>/     # Literals, starter code, support, type names where declared
 ├── libs/               # One Ecosystem per registry (grammar, installer, variables), the shared cache
 ├── ports/              # Interfaces to VS Code and processes; `vs-*.ts` are their only VS Code adapters
 ├── process/            # NodeProcessRunner, the door to `node:child_process` for new code
@@ -369,13 +372,13 @@ quotes anything ambiguous, and `emit → parse` is pinned as the identity.
 Behaviour the spec does **not** cover:
 
 - **`functions:`** overrides `function` per language — language-specific code reads
-  `functionNameFor(parsed, langId)`, **never** `parsed.functionName`.
+  `new FunctionSignature(parsed, langId).name`, **never** `parsed.functionName`.
 - **Final Tests** are the hidden grading suite: counts render (`2 public · 3 final`), inputs
   never do (rows for `kind: 'final'` mask theirs as `<span class="masked">hidden</span>`). A
   missing section falls back to the public list — resolved in `submitSuite`, never in the
   parser, so the list is never doubled.
 - **Setup** takes only the **first** fence per language (a starter stub, not a labelled list)
-  — exactly what lands in the temp file. No setup → `generateBoilerplate()`.
+  — exactly what lands in the temp file. No setup → the language's `StarterTemplate`.
 - **Practice options** map to VS Code settings in `PRACTICE_OPTIONS`
   ([types/constants.ts](src/types/constants.ts)). VS Code has no per-editor config scope, so
   `PracticeMode` writes them at **global** scope and restores the previous `globalValue` on
@@ -455,32 +458,25 @@ Behaviour the spec does **not** cover:
 tables that used to drift beside it (`RUNNERS`, `SupportedLang`, a per-language runner
 folder) are gone.
 
-**Adding a runnable language = four rows, no scattered edits:**
+**Adding a runnable language = one folder, one environment and their lines:**
 
 1. a `LANGUAGES` entry (`src/types/languages.ts`) — including its `ecosystem`, which is what
    `libs:` resolves through,
-2. a `TYPE_SYNTAX` row (type mapping),
-3. a `LANG_CODEGEN` row (boilerplate — the template itself lives in its own file
-   under [src/services/codegen/](src/services/codegen/), e.g. `rust.codegen.ts`,
-   `typescript.codegen.ts`, imported into the row, never inlined),
-4. a `makeFunctionEnv(spec)` env (`test-envs/function/`).
+2. a folder in [src/languages/](src/languages/): literals (`LiteralWriter`), starter code
+   (`StarterTemplate`), the `LanguageSupport` that gives both, and a `TypeSyntax` when the
+   language declares types,
+3. an environment in [src/grading/function/](src/grading/function/) (`FunctionEnv`),
+4. its lines in [src/services/languages.ts](src/services/languages.ts), the Big-O scanner included.
 
-A version- or library-gated language doesn't add a fifth row — it uses `TestEnv.requires` /
-`detect()` on row 4's registration instead. TypeScript is the first env to do this:
-`typescriptFunctionEnv.detect()` gates on the running Node satisfying
-`nodeSupportsStripTypes` (≥ 22.18 on the 22.x line, ≥ 23.10 on 23.x) before the language ever
-reaches the selector — `LANGUAGES.typescript.detectCmd` (`node --version`, row 1) only proves
-*some* Node is installed, not that it's new enough for `node:module.stripTypeScriptTypes`.
+A version- or library-gated language needs no extra piece: its environment implements
+`detect()`. TypeScript is the first to do this: `TypeScriptFunctionEnv.detect()` accepts Node
+≥ 22.18 on the 22.x line and ≥ 23.10 on 23.x — `LANGUAGES.typescript.detectCmd`
+(`node --version`) only proves *some* Node is installed, not that it is new enough for
+`node:module.stripTypeScriptTypes`.
 
-`TYPE_SYNTAX` and `LANG_CODEGEN` are **two** tables in
-[leetcode-codegen.service.ts](src/services/leetcode-codegen.service.ts), deliberately not
-merged: `TYPE_SYNTAX: Record<string, …>` covers the *type-mappable* set (currently
-java/python/javascript/rust/typescript, open-ended for a future display-only language),
-`LANG_CODEGEN: Record<LangId, …>` the *runnable* set — compiler-checked exhaustive over
-`LangId`, so a type-mappable language that never becomes runnable can't force a fake codegen
-entry. Both tables happen to cover the same five languages today now that Rust and TypeScript
-are runnable, but the split still guards against the next type-mappable-only addition. The
-broad **cosmetic** tables (fence → id, id → extension) are the `LanguageCatalog` of the shared
+[services/languages.ts](src/services/languages.ts) builds `languages`, `candidates`,
+`functionEnvs` and `complexity` for the modules that are not classes yet. The broad
+**cosmetic** tables (fence → id, id → extension) are the `LanguageCatalog` of the shared
 package. `ExerciseLanguages` ([exercise-languages.ts](src/languages/exercise-languages.ts)) asks it
 and adds the aliases of `LANGUAGES`; a consistency test guards the two against drift.
 
@@ -488,17 +484,17 @@ and adds the aliases of `LANGUAGES`; a consistency test guards the two against d
 
 | Layer | Source | Purpose |
 |---|---|---|
-| 1 | Built-in templates (`LANG_CODEGEN`) | Runnable wrapper from `function` + `params` + `returns` (Java `class Main` + `Scanner`; Python `input()`; JS `readline`) |
+| 1 | Built-in templates (`StarterTemplate`) | Runnable wrapper from `function` + `params` + `returns` (Java `class Main` + `Scanner`; Python `input()`; JS `readline`) |
 | 2 | `# Setup` blocks | The starter stub the solver begins from — preferred over Layer 1 |
 | 3 | Override code blocks | Only when the default wrapper does not fit |
 
-The wrapper holds a `<<SOLUTION>>` marker; `injectSolution()` replaces it preserving
-indentation. **At run time** `buildExecutable(parsed, langId, code)`
-([leetcode-candidate.helpers.ts](src/services/leetcode-candidate.helpers.ts)) normalises the
+The wrapper holds a `<<SOLUTION>>` marker; the file a solver gets has a `solution here` comment
+in its place. **At run time** `CandidateBuilder.build(parsed, langId, code)`
+([candidate-builder.ts](src/grading/function/candidate-builder.ts)) normalises the
 candidate to a bare declaration of the function name — the env supplies arguments as literals
 and emits its own driver, so a candidate must **never** read stdin. A bare body is wrapped in
-a minimal declaration, deliberately *not* via `generateBoilerplate()`, whose Layer-1 template
-reads stdin and would block forever inside a driver.
+a minimal declaration (`StarterTemplate.declare`), deliberately *not* in the Layer-1 program,
+which reads stdin and would block forever inside a driver.
 
 ### Test environments — the capability matrix
 
@@ -509,10 +505,10 @@ parses its output into per-case outcomes, and which declares the **leetcode type
 of a pair **is** the matrix, and `languagesForType(testType, leetcodeType?)` drives the language
 selector directly, so there is no second table to keep in sync.
 
-**One registry, two execution contracts.** `RegisteredEnv = TestEnv | ProgramEnv`. A `TestEnv`
+**One registry, two execution contracts.** `RegisteredEnv = BatchEnvironment | ProgramEnv`. A `BatchEnvironment`
 runs the whole suite in **one** process and recovers outcomes from `__LEET__` sentinel lines; a
 `ProgramEnv` starts **one process per case** and reads each answer back from `$LEET_OUT` (P5,
-D6). Neither can implement the other without a lying stub — `TestEnv.emit` returns a *string*
+D6). Neither can implement the other without a lying stub — `BatchEnvironment.emit` returns a *string*
 `run` executed once, and `parse(stdout)` is the wrong channel entirely — so they are a union,
 discriminated by `isBatchEnv(env)`, which every caller narrows with **before** reaching
 `runSuite`. They share the registry because it answers *can this triple be graded?*, which is a
@@ -541,19 +537,19 @@ vocabulary; only one of them goes through the registry. A `call` check inside a 
 crossing point: it asks `testEnvFor('call', <the file's language>, 'function')`, because what it
 grades is one extracted file, as a buffer.
 
-The five `call` envs come from `makeFunctionEnv(spec)`
-([make-function-env.ts](src/services/test-envs/function/make-function-env.ts)), which owns
-`type: 'call'`, the two-file emit shape, and the shared sentinel parser; each language
-supplies only its `runnerSource` / `candidateContent` / `validate`. The **generated driver**
-is still self-contained — it can never assume a JUnit jar, because nothing the extension ships
-installs one. What an *artifact* declares is a different matter: `libs:` is resolved before
-`emit`, and the env consumes it through environment variables (see *Library support*).
-`TestEnv.requires` / `detect()` exist so a version-gated env can run its own extra check
-without touching the runner; TypeScript's env is the first to use it, gating on a Node version
-floor rather than a missing package (see the four-rows section above).
+The five `call` envs extend `FunctionEnv`
+([function-env.ts](src/grading/function/function-env.ts)), which owns `type: 'call'`, the
+two-file emit shape and the shared sentinel parser; each language supplies only its driver,
+candidate file and refusal (JavaScript and TypeScript share `NodeFunctionEnv`). The
+**generated driver** is still self-contained — it can never assume a JUnit jar, because nothing
+the extension ships installs one. What an *artifact* declares is a different matter: `libs:` is
+resolved before `emit`, and the env consumes it through environment variables (see *Library
+support*). `detect()` lets a version-gated env run its own extra check without touching the
+runner; TypeScript's env is the first to use it, gating on a Node version floor rather than a
+missing package.
 
-`spec.withLibs` is the escape hatch for a language whose *shape* changes when libraries are
-present — only Rust sets it, swapping the bare `rustc` emit for a Cargo project.
+`withLibraries` is the hook for a language whose run changes when libraries are present: Java
+drops `-cp`, and Rust swaps the bare `rustc` emit for a Cargo project (`RustCargoLayout`).
 
 **The candidate is never spliced.** `env.emit(ctx)` returns `{ files, compile?, run }`. The
 solver's code is written **verbatim** as one file; a generated *driver* links to it, so their
@@ -1263,7 +1259,7 @@ New behaviour is a class (*Design rules*), one per file, named after the class i
    concern. The `*.helpers.ts` files of today are not extended with new functions.
 3. **Types** → `src/types/`: widely-depended config in `constants.ts`, language metadata in
    `languages.ts`, domain types in `leetcode.types.ts`. Types that hold `vscode` types
-   (`PanelCtx`, `ChallengeSession`, `env.types.ts`) stay beside their owner — `src/types/`
+   (`PanelCtx`, `ChallengeSession`) stay beside their owner — `src/types/`
    stays `vscode`-free.
 4. **Webview HTML + handlers** → `src/ui/panels` or `src/ui/views`.
 5. **CSS** → shared chrome in `styles.css`, feature-specific in its own file under `src/ui/`.

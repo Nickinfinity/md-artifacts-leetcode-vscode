@@ -1,6 +1,6 @@
 import * as assert from 'node:assert';
 import { isBatchEnv, languagesForType, register, testEnvFor } from '../src/services/test-envs/env.registry.js';
-import type { TestEnv } from '../src/services/test-envs/env.types.js';
+import type { BatchEnvironment } from '../src/grading/environment.js';
 
 /**
  * Unit tests for the `(test type × language)` registry, filtered by leetcode type.
@@ -52,7 +52,7 @@ suite('test-env registry', () => {
             for (const lang of ['java', 'javascript', 'python']) {
                 const env = testEnvFor('call', lang, 'function');
                 // The registry now holds two execution contracts, so narrow
-                // before reading a `TestEnv`-only field rather than casting.
+                // before reading a `BatchEnvironment`-only field rather than casting.
                 assert.ok(env && isBatchEnv(env), `${lang} must resolve a batch env`);
                 assert.strictEqual(env.requires, undefined);
                 assert.strictEqual(env.detect, undefined);
@@ -80,7 +80,7 @@ suite('test-env registry', () => {
     suite('register', () => {
 
         test('a newly registered pair becomes resolvable and selectable', () => {
-            const fake: TestEnv = {
+            const fake: BatchEnvironment = {
                 type: 'in-place',
                 language: 'javascript',
                 leetcodeTypes: ['function'],
@@ -94,11 +94,11 @@ suite('test-env registry', () => {
         });
 
         test('registering the same slot twice replaces the occupant', () => {
-            const first: TestEnv = {
+            const first: BatchEnvironment = {
                 type: 'class', language: 'python', leetcodeTypes: ['function'],
                 emit: () => ({ files: [], run: 'first' }), parse: () => [],
             };
-            const second: TestEnv = {
+            const second: BatchEnvironment = {
                 type: 'class', language: 'python', leetcodeTypes: ['function'],
                 emit: () => ({ files: [], run: 'second' }), parse: () => [],
             };

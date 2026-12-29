@@ -28,7 +28,7 @@ suite('env compatibility', () => {
 	});
 
 	test('a registered test type serving the wrong leetcode type is still refused, by name', () => {
-		// javaFunctionEnv answers `call`/`java`, but only serves the
+		// the Java function environment answers `call`/`java`, but only serves the
 		// `function` leetcode type — a `stack` asking for it must still refuse.
 		const refusal = refusalFor('stack', 'call', 'java');
 		assert.ok(refusal);

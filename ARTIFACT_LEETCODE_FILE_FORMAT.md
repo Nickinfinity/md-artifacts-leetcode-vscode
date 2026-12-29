@@ -444,7 +444,7 @@ non-empty value directly after `params:` (other than `[]`) yields an empty list
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
 | `function` | string | yes¹ | `''` | Default/fallback function name to implement. Parsed onto `functionName`. ¹Required for `test.type: function`; a `project`/`service` artifact names its targets in `checks:` instead (§9). |
-| `functions` | map `<lang>: <name>` | no | — | Per-language override of `function`. Keys resolve through the language-alias table (`py:` → `python`). Read via `functionNameFor(parsed, langId)`, never `functionName` directly, for language-specific code. |
+| `functions` | map `<lang>: <name>` | no | — | Per-language override of `function`. Keys resolve through the language-alias table (`py:` → `python`). Read through `FunctionSignature`, never `functionName` directly, for language-specific code. |
 | `params` | `{ name, type }[]` | yes | `[]` | Generic types (see §5). Input keys in `## Tests` must match these `name`s. See §2.5.3. |
 | `returns` | string | yes | `''` | Generic return type. |
 
@@ -767,23 +767,20 @@ public static int[] twoSum(int[] nums, int target) { /* … */ }
 
 ## 5. Generic → language type mapping
 
-`params[].type` and `returns` use language-neutral generics; `mapType(generic,
-language)` translates them. Unknown generics pass through unchanged; unknown
-languages return the generic as-is. Java boxes primitives inside generics
-(`int` → `Integer`).
+`params[].type` and `returns` use language-neutral generics; the `TypeSyntax` of a
+language translates them into the types its starter code declares. Unknown generics pass
+through unchanged. Java boxes primitives inside generics (`int` → `Integer`). Python and
+JavaScript starter code declares no types.
 
-| Generic | Java | Python | JavaScript | Rust | TypeScript |
-|---|---|---|---|---|---|
-| `int` | `int` | `int` | `number` | `i32` | `number` |
-| `float` | `double` | `float` | `number` | `f64` | `number` |
-| `string` | `String` | `str` | `string` | `String` | `string` |
-| `bool` | `boolean` | `bool` | `boolean` | `bool` | `boolean` |
-| `int[]` | `int[]` | `List[int]` | `number[]` | `Vec<i32>` | `number[]` |
-| `int[][]` | `int[][]` | `List[List[int]]` | `number[][]` | `Vec<Vec<i32>>` | `number[][]` |
-| `map<string,int>` | `Map<String, Integer>` | `Dict[str, int]` | `Record<string, number>` | `HashMap<String, i32>` | `Record<string, number>` |
-
-TypeScript's container syntax (`array`/`map`) is identical to JavaScript's — both are the
-same structural type system at the declaration level the codegen writes to.
+| Generic | Java | Rust | TypeScript |
+|---|---|---|---|
+| `int` | `int` | `i32` | `number` |
+| `float` | `double` | `f64` | `number` |
+| `string` | `String` | `String` | `string` |
+| `bool` | `boolean` | `bool` | `boolean` |
+| `int[]` | `int[]` | `Vec<i32>` | `number[]` |
+| `int[][]` | `int[][]` | `Vec<Vec<i32>>` | `number[][]` |
+| `map<string,int>` | `Map<String, Integer>` | `HashMap<String, i32>` | `Record<string, number>` |
 
 ---
 
@@ -816,8 +813,8 @@ handed, so what they registered was a claim that a tree could be graded
 *through the suite runner*, which it never can. A tree is graded by dispatching
 its checks (§9.2).
 
-**`program` is registered but is not a `TestEnv`.** `RegisteredEnv` is a union:
-a `TestEnv` runs a whole suite in one process and recovers outcomes from
+**`program` is registered but is not a `BatchEnvironment`.** `RegisteredEnv` is a union:
+a `BatchEnvironment` runs a whole suite in one process and recovers outcomes from
 `__LEET__` sentinel lines, while a `ProgramEnv` starts **one process per case**
 and reads each answer back from `$LEET_OUT` (§2.5.5, §2.5.6). Both are in the
 registry because it answers *can this triple be graded?* — a different question

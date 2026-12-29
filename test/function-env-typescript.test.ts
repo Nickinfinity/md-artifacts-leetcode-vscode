@@ -1,12 +1,12 @@
 import * as assert from 'node:assert';
-import {
-    nodeSupportsStripTypes,
-    typescriptFunctionEnv,
-} from '../src/services/test-envs/function/typescript.env.js';
+import { BuiltLanguages } from './support/built-languages.js';
 import { runSuite } from '../src/services/leetcode-runner.service.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
-import type { EmittedProgram } from '../src/services/test-envs/env.types.js';
+import type { EmittedProgram } from '../src/grading/environment.js';
 import type { ParsedLeetCode, TestCase } from '../src/types/leetcode.types.js';
+
+const built = new BuiltLanguages();
+const typescriptEnv = built.env('typescript');
 
 /** Shared fixture builder for the `function × typescript` environment. */
 function fixture(overrides: Partial<ParsedLeetCode> = {}): ParsedLeetCode {
@@ -31,7 +31,7 @@ const CODE = 'function add(a: number, b: number): number { return a + b; }';
 suite('function × typescript env', () => {
 
     const emit = (code = CODE): EmittedProgram =>
-        typescriptFunctionEnv.emit({ parsed: fixture(), langId: 'typescript', code, cases: CASES });
+        typescriptEnv.emit({ parsed: fixture(), langId: 'typescript', code, cases: CASES });
 
     const fileNamed = (p: EmittedProgram, name: string): string => {
         const f = p.files.find(x => x.name === name);
@@ -44,8 +44,8 @@ suite('function × typescript env', () => {
     suite('emit', () => {
 
         test('declares the env identity', () => {
-            assert.strictEqual(typescriptFunctionEnv.type, 'call');
-            assert.strictEqual(typescriptFunctionEnv.language, 'typescript');
+            assert.strictEqual(typescriptEnv.type, 'call');
+            assert.strictEqual(typescriptEnv.language, 'typescript');
         });
 
         test('writes the candidate verbatim as sol.ts and a generated runner.js', () => {
@@ -73,7 +73,7 @@ suite('function × typescript env', () => {
             const parsed = fixture({ functions: { typescript: 'solve' } });
             const overrideCode = 'function solve(a: number, b: number): number { return a + b; }';
             const runner = fileNamed(
-                typescriptFunctionEnv.emit({ parsed, langId: 'typescript', code: overrideCode, cases: CASES }),
+                typescriptEnv.emit({ parsed, langId: 'typescript', code: overrideCode, cases: CASES }),
                 'runner.js',
             );
             assert.ok(runner.includes('__fn = __sandbox["solve"]'));
@@ -103,7 +103,7 @@ suite('function × typescript env', () => {
     suite('validate', () => {
 
         const check = (code: string): string | null =>
-            typescriptFunctionEnv.validate!({ parsed: fixture(), langId: 'typescript', code, cases: CASES });
+            typescriptEnv.validate!({ parsed: fixture(), langId: 'typescript', code, cases: CASES });
 
         test('a candidate mentioning the function name passes', () => {
             assert.strictEqual(check(CODE), null);
@@ -118,7 +118,7 @@ suite('function × typescript env', () => {
 
         test('a functions: override requires the overridden name, not functionName', () => {
             const parsed = fixture({ functions: { typescript: 'solve' } });
-            const msg = typescriptFunctionEnv.validate!({ parsed, langId: 'typescript', code: CODE, cases: CASES });
+            const msg = typescriptEnv.validate!({ parsed, langId: 'typescript', code: CODE, cases: CASES });
             assert.ok(msg);
             assert.ok(/solve/.test(msg));
         });
@@ -130,57 +130,57 @@ suite('function × typescript env', () => {
 
         test('round-trips an emitted result line', () => {
             assert.deepStrictEqual(
-                typescriptFunctionEnv.parse('__LEET__{"index":0,"actual":"3","ms":3}\n'),
+                typescriptEnv.parse('__LEET__{"index":0,"actual":"3","ms":3}\n'),
                 [{ index: 0, actual: '3', ms: 3 }],
             );
         });
 
         test("ignores the solver's own stdout noise", () => {
             const stdout = 'hello\n__LEET__{"index":0,"actual":"1","ms":0}\ntrailing';
-            assert.strictEqual(typescriptFunctionEnv.parse(stdout).length, 1);
+            assert.strictEqual(typescriptEnv.parse(stdout).length, 1);
         });
     });
 
     // ── detect ────────────────────────────────────────────────────────────────
 
-    suite('nodeSupportsStripTypes', () => {
+    suite('detect', () => {
 
-        test('true on and above the 22.x floor', () => {
-            assert.strictEqual(nodeSupportsStripTypes('v22.18.0'), true);
-            assert.strictEqual(nodeSupportsStripTypes('v22.20.1'), true);
+        test('true on and above the 22.x floor', async () => {
+            assert.strictEqual(await built.detects('v22.18.0'), true);
+            assert.strictEqual(await built.detects('v22.20.1'), true);
         });
 
-        test('false below the 22.x floor', () => {
-            assert.strictEqual(nodeSupportsStripTypes('v22.17.9'), false);
-            assert.strictEqual(nodeSupportsStripTypes('v22.0.0'), false);
+        test('false below the 22.x floor', async () => {
+            assert.strictEqual(await built.detects('v22.17.9'), false);
+            assert.strictEqual(await built.detects('v22.0.0'), false);
         });
 
-        test('true on and above the 23.x floor, false below it', () => {
-            assert.strictEqual(nodeSupportsStripTypes('v23.10.0'), true);
-            assert.strictEqual(nodeSupportsStripTypes('v23.9.0'), false);
+        test('true on and above the 23.x floor, false below it', async () => {
+            assert.strictEqual(await built.detects('v23.10.0'), true);
+            assert.strictEqual(await built.detects('v23.9.0'), false);
         });
 
-        test('any 24+ line is always supported', () => {
-            assert.strictEqual(nodeSupportsStripTypes('v24.0.0'), true);
-            assert.strictEqual(nodeSupportsStripTypes('v26.5.0'), true);
+        test('any 24+ line is always supported', async () => {
+            assert.strictEqual(await built.detects('v24.0.0'), true);
+            assert.strictEqual(await built.detects('v26.5.0'), true);
         });
 
-        test('every Node line below 22 is unsupported', () => {
-            assert.strictEqual(nodeSupportsStripTypes('v21.7.3'), false);
-            assert.strictEqual(nodeSupportsStripTypes('v18.20.0'), false);
+        test('every Node line below 22 is unsupported', async () => {
+            assert.strictEqual(await built.detects('v21.7.3'), false);
+            assert.strictEqual(await built.detects('v18.20.0'), false);
         });
 
-        test('an unparsable version string is treated as unsupported', () => {
-            assert.strictEqual(nodeSupportsStripTypes('not-a-version'), false);
+        test('an unparsable version string is treated as unsupported', async () => {
+            assert.strictEqual(await built.detects('not-a-version'), false);
         });
 
         test('detect() reflects the actual running process (Node ≥ 22.18 in this repo)', async () => {
-            assert.strictEqual(await typescriptFunctionEnv.detect!(), nodeSupportsStripTypes(process.version));
+            assert.strictEqual(await typescriptEnv.detect!(), await built.detects(process.version));
         });
     });
 
     test('requires carries the honest floor message the missing-dependency toast displays', () => {
-        assert.ok(typescriptFunctionEnv.requires?.some(r => /Node 22\.18/.test(r)));
+        assert.ok(typescriptEnv.requires?.some(r => /Node 22\.18/.test(r)));
     });
 
     // ── real subprocess: a typed candidate actually runs ────────────────────────
@@ -188,14 +188,14 @@ suite('function × typescript env', () => {
     suite('runSuite (real node subprocess)', () => {
 
         test('a correct typed candidate runs green', async () => {
-            const results = await runSuite(CODE, CASES, fixture(), typescriptFunctionEnv);
+            const results = await runSuite(CODE, CASES, fixture(), typescriptEnv);
             assert.strictEqual(results.length, 2);
             assert.ok(results.every(r => r.passed), JSON.stringify(results));
         });
 
         test('type annotations are erased, not enforced — a lying return type still runs', async () => {
             const lying = 'function add(a: number, b: number): string { return a + b; }';
-            const results = await runSuite(lying, CASES, fixture(), typescriptFunctionEnv);
+            const results = await runSuite(lying, CASES, fixture(), typescriptEnv);
             assert.strictEqual(results[0].actual, '3');
         });
 
@@ -204,7 +204,7 @@ suite('function × typescript env', () => {
                 'interface Pair { a: number; b: number; }',
                 'function add<T extends Pair>(a: number, b: number): number { return a + b; }',
             ].join('\n');
-            const results = await runSuite(generic, CASES, fixture(), typescriptFunctionEnv);
+            const results = await runSuite(generic, CASES, fixture(), typescriptEnv);
             assert.ok(results.every(r => r.passed), JSON.stringify(results));
         });
 
@@ -213,7 +213,7 @@ suite('function × typescript env', () => {
                 'enum Op { Add, Sub }',
                 'function add(a: number, b: number): number { return a + b; }',
             ].join('\n');
-            const results = await runSuite(hostile, CASES, fixture(), typescriptFunctionEnv);
+            const results = await runSuite(hostile, CASES, fixture(), typescriptEnv);
             assert.strictEqual(results.length, 2);
             for (const r of results) {
                 assert.strictEqual(r.passed, false);
@@ -226,7 +226,7 @@ suite('function × typescript env', () => {
                 'class Box { constructor(public a: number) {} }',
                 'function add(a: number, b: number): number { return a + b; }',
             ].join('\n');
-            const results = await runSuite(hostile, CASES, fixture(), typescriptFunctionEnv);
+            const results = await runSuite(hostile, CASES, fixture(), typescriptEnv);
             for (const r of results) {
                 assert.strictEqual(r.passed, false);
                 assert.ok(r.error?.includes('parameter property is not supported'), r.error);
@@ -235,7 +235,7 @@ suite('function × typescript env', () => {
 
         test('a hostile candidate that throws still fails one case, not the suite', async () => {
             const throws = 'function add(a: number, b: number): number { if (a === 1) { throw new Error("boom"); } return a + b; }';
-            const results = await runSuite(throws, CASES, fixture(), typescriptFunctionEnv);
+            const results = await runSuite(throws, CASES, fixture(), typescriptEnv);
             assert.strictEqual(results.length, 2);
             assert.strictEqual(results[0].error, 'boom');
             assert.strictEqual(results[1].passed, true);
@@ -245,8 +245,17 @@ suite('function × typescript env', () => {
             // Not a widened surface — the sandbox object is identical to the JS
             // env's; this only proves TS didn't shrink or change it.
             const reaches = 'function add(a: number, b: number): number { return typeof require === "function" && typeof process === "object" ? a + b : -1; }';
-            const results = await runSuite(reaches, CASES, fixture(), typescriptFunctionEnv);
+            const results = await runSuite(reaches, CASES, fixture(), typescriptEnv);
             assert.ok(results.every(r => r.passed), JSON.stringify(results));
         });
     });
+
+    test('a hostile string in a case stays inside its literal', () => {
+        built.assertStaysInLiteral('typescript', String.raw`"\"); System.exit(1); // \\u0022; x\n'\"` + '`"');
+    });
+    test('a function name that is not a pattern is refused, not thrown on', () => {
+        const message = typescriptEnv.validate?.({ parsed: fixture({ functionName: 'f(' }), langId: 'typescript', code: '', cases: [] });
+        assert.ok(message?.startsWith('TypeScript setup must define'), String(message));
+    });
+
 });

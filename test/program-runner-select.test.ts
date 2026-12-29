@@ -40,8 +40,8 @@ suite('program runner-select', () => {
 		 * `CLASSPATH=<cache>/jars/*:.`). Escalating to Maven here would be a
 		 * second, competing dependency resolve for the same coordinates, and
 		 * emitting `-cp <dir>` would override that `CLASSPATH` outright and
-		 * make the jars vanish at run time — exactly what `javaFunctionEnv`'s
-		 * own `withLibs` comment (`java.env.ts:42-46`) warns against.
+		 * make the jars vanish at run time — exactly what
+		 * `JavaFunctionEnv.withLibraries` warns against.
 		 */
 		test('declared libraries stay on javac/java — CLASSPATH governs, no -cp to shadow it', () => {
 			const cmd = selectRunner({

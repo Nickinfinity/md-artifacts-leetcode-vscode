@@ -1,13 +1,13 @@
 import * as assert from 'node:assert';
-import {
-    generateBoilerplate,
-} from '../src/services/leetcode-codegen.service.js';
+import { BuiltLanguages } from './support/built-languages.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
 import { SOLUTION_MARKER } from '../src/types/constants.js';
 import type { ParsedLeetCode } from '../src/types/leetcode.types.js';
 
+const built = new BuiltLanguages();
+
 /**
- * TypeScript codegen row (T3) — replaces the T1 `tsBoilerplate`
+ * TypeScript codegen row (T3) — replaces the T1 TypeScript starter
  * stubs. Byte-exact golden-style asserts for this language live here, never
  * in the shared `leetcode-codegen-golden.test.ts` file.
  */
@@ -45,27 +45,27 @@ suite('leetcode-codegen — TypeScript', () => {
 
     // ── Boilerplate ───────────────────────────────────────────────────────────
 
-    test('signature is typed via mapType and carries exactly one SOLUTION_MARKER', () => {
-        const src = generateBoilerplate(fixture(), 'typescript');
+    test('signature is typed by the type syntax and carries exactly one SOLUTION_MARKER', () => {
+        const src = built.starter(fixture(), 'typescript');
         assert.ok(src.includes('function twoSum(nums: number[], target: number): number[] {'),
-            'expected a mapType-typed signature (number[] params/return, not int[])');
+            'expected a typed signature (number[] params/return, not int[])');
         const markerCount = src.split(SOLUTION_MARKER).length - 1;
         assert.strictEqual(markerCount, 1);
     });
 
     test('reads stdin via readline / process.stdin, same runtime shape as JavaScript', () => {
-        const src = generateBoilerplate(fixture(), 'typescript');
+        const src = built.starter(fixture(), 'typescript');
         assert.ok(src.includes('process.stdin'));
         assert.ok(src.includes('readline'));
     });
 
     test('a functions: override names the function instead of functionName', () => {
-        const src = generateBoilerplate(fixture({ functions: { typescript: 'twoSumImpl' } }), 'typescript');
+        const src = built.starter(fixture({ functions: { typescript: 'twoSumImpl' } }), 'typescript');
         assert.ok(src.includes('function twoSumImpl(nums: number[], target: number): number[] {'));
     });
 
     test('boilerplate is byte-identical', () => {
-        assert.strictEqual(generateBoilerplate(fixture(), 'typescript'),
+        assert.strictEqual(built.starter(fixture(), 'typescript'),
             'const readline = require(\'readline\');\nconst rl = readline.createInterface({ input: process.stdin });\n\nfunction twoSum(nums: number[], target: number): number[] {\n\t<<SOLUTION>>\n}\n\nconst lines: string[] = [];\nrl.on(\'line\', (l: string) => lines.push(l));\nrl.on(\'close\', () => {\n\tconst result = twoSum(nums, target);\n\tprocess.stdout.write(String(result));\n});\n');
     });
 });

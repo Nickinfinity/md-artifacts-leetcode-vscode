@@ -6,19 +6,19 @@ import type { FileSpec, ParsedLeetCode } from '../../../types/leetcode.types.js'
 import { libEnvironment } from '../../libraries.js';
 import type { ProgramChannel, ProgramConfig } from '../../program-config.helpers.js';
 import { resolveContained } from '../project/files.writer.js';
-import type { EmittedFile } from '../env.types.js';
+import type { EmittedFile } from '../../../grading/environment.js';
 import { selectRunner, type RunnerCommand } from './runner-select.js';
 import { PROGRAM_SPECS, type ProgramSpec } from './specs.js';
 
 /**
  * `program` test type — factory for the five language envs (T2.5, VSX-166).
  *
- * **`ProgramEnv` is not a `TestEnv`** — though it *is* registered (below).
- * `TestEnv.emit` returns a *string* `run` command and `TestEnv.parse` recovers
+ * **`ProgramEnv` is not a `BatchEnvironment`** — though it *is* registered (below).
+ * `BatchEnvironment.emit` returns a *string* `run` command and `BatchEnvironment.parse` recovers
  * outcomes from `__LEET__` sentinel lines on stdout — `program` violates both:
  * argv/stdin differ per case (P5, so a suite cannot share one process the way
  * the `__LEET__` batch protocol assumes) and the graded value comes from
- * `$LEET_OUT` (`out-channel.ts`), never stdout. Implementing `TestEnv` here
+ * `$LEET_OUT` (`out-channel.ts`), never stdout. Implementing `BatchEnvironment` here
  * would mean two lying stub members.
  *
  * It **is** registered, though (wave 2.D): the registry answers the capability
@@ -37,7 +37,7 @@ import { PROGRAM_SPECS, type ProgramSpec } from './specs.js';
 
 /**
  * Context `emit` needs. Deliberately its own type rather than a reuse of
- * `TestEnv`'s `EnvContext` (`env.types.ts`): the block travels as its own
+ * `BatchEnvironment`'s `EnvContext` (`grading/environment.ts`): the block travels as its own
  * field so this factory takes exactly what it reads, and `EnvContext.cases` is
  * dropped because it never sees individual cases (P5 — that is the runner's
  * job). `ParsedLeetCode.program` does now exist (wave 2.D wired
@@ -47,7 +47,7 @@ import { PROGRAM_SPECS, type ProgramSpec } from './specs.js';
 export interface ProgramEnvContext {
 	/** Parsed artifact. Only `.files` (the `## Files` tree) is read here, for `fileCount`/`hasManifest` (P4). */
 	parsed: ParsedLeetCode;
-	/** Candidate source, already resolved by `buildExecutable` — written verbatim, no splicing. */
+	/** Candidate source, already resolved by `CandidateBuilder` — written verbatim, no splicing. */
 	code: string;
 	/** Parsed `program:` config block (T2.1) — `channel`, optional `entry`, optional `flags`. */
 	program: ProgramConfig;
@@ -69,7 +69,7 @@ export interface ProgramPlan extends RunnerCommand {
 	/**
 	 * Extra env vars for the build/run children, merged over `process.env` by
 	 * the runner. The whole library-consumption seam — mirrors
-	 * `EmittedProgram.env` in `make-function-env.ts`; never interpolated into
+	 * `EmittedProgram.env` in `grading/environment.ts`; never interpolated into
 	 * `build`/`run`, both of which stay fixed argv arrays.
 	 */
 	env?: Record<string, string>;
@@ -96,13 +96,13 @@ function hasManifestFile(files: FileSpec[] | undefined): boolean {
 /**
  * A `(program × language)` pair: emits the write-once plan a `program:`
  * candidate runs from. See the module doc for why this is its own interface,
- * not a `TestEnv`.
+ * not a `BatchEnvironment`.
  */
 export interface ProgramEnv {
 	/**
 	 * Test type this env implements — the registry discriminant.
 	 *
-	 * A `ProgramEnv` sits in the same registry as a `TestEnv` because the
+	 * A `ProgramEnv` sits in the same registry as a `BatchEnvironment` because the
 	 * registry answers the **capability matrix** question ("can this triple be
 	 * graded?"), which is not the same question as "how does a suite execute?".
 	 * Keeping `program` out of it would leave the matrix — and the coverage

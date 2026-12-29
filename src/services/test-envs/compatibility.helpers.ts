@@ -53,7 +53,7 @@ import { testEnvFor } from './env.registry.js';
  *   user-facing sentence naming all three.
  *
  * @example
- * refusalFor('function', 'function', 'java'); // → null — javaFunctionEnv serves it
+ * refusalFor('function', 'function', 'java'); // → null — the Java function environment serves it
  * refusalFor('stack', 'call', 'python');
  * // → "stack artifacts cannot run 'call' in python — no environment is registered for that combination."
  */

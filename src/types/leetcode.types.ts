@@ -200,7 +200,7 @@ export interface Attempt {
 	duration: string;
 	/** True when every case (public + final) passed on this run */
 	passed: boolean;
-	/** Big-O notation from `estimateBigO`, e.g. `'O(n)'`, when computed for this run */
+	/** Big-O notation from `ComplexityEstimator`, e.g. `'O(n)'`, when computed for this run */
 	bigO?: string;
 	/** Confidence tier of the Big-O estimate (`'high' | 'medium' | 'low'`), when computed */
 	confidence?: string;
@@ -318,7 +318,7 @@ export interface ChallengeState {
  * Starter code for one language — the signature stub the solver begins from.
  *
  * Parsed from the `# Setup` section's `## <Language>` fences. A language with
- * no setup block falls back to `generateBoilerplate()`.
+ * no setup block falls back to the language's `StarterTemplate`.
  */
 export interface ExerciseSetup {
 	/** Lower-cased fence language as written in the `.md` (e.g. `'javascript'`) */
@@ -537,7 +537,7 @@ export interface ParsedLeetCode {
 	 * Per-language override of `functionName`, from the `functions:` frontmatter
 	 * block. Keyed by canonical `languageId` (aliases resolved at parse time).
 	 * Absent entirely, or missing a given language, falls back to `functionName`
-	 * — use `functionNameFor()` rather than reading this directly.
+	 * — use `FunctionSignature` rather than reading this directly.
 	 */
 	functions?: Record<string, string>;
 	/** Optional algorithm tag (e.g. `'two-pointer'`, `'dp'`) */
@@ -682,7 +682,7 @@ export interface AttemptEntry {
 	duration: string;
 	/** True when every case (public + final) passed on this run */
 	passed: boolean;
-	/** Big-O notation from `estimateBigO`, when computed for this run */
+	/** Big-O notation from `ComplexityEstimator`, when computed for this run */
 	bigO?: string;
 	/** Confidence tier of the Big-O estimate, when computed */
 	confidence?: string;

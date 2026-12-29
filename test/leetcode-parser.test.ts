@@ -2,7 +2,6 @@ import * as assert from 'node:assert';
 import {
     defaultPracticeConfig,
     defaultTestConfig,
-    functionNameFor,
     parseFrontmatterOnly,
     parseLeetCode,
 } from '../src/services/leetcode-parser.service.js';
@@ -604,37 +603,6 @@ suite('parseFrontmatterOnly', () => {
         assert.deepStrictEqual(summary.tags, []);
     });
 
-});
-
-// ── functionNameFor ───────────────────────────────────────────────────────────
-
-suite('functionNameFor', () => {
-
-    function fixture(overrides: Partial<ParsedLeetCode> = {}): ParsedLeetCode {
-        return {
-            title: 'AB Check', leetcodeType: 'function',
-            difficulty: 'easy', functionName: 'ABCheck', status: 'unsolved',
-            params: [], returns: 'bool', description: '', examples: [],
-            tests: [], finalTests: [], test: defaultTestConfig(),
-            setups: [], practice: defaultPracticeConfig(), solutions: [], attempts: [], tags: [],
-            ...overrides,
-        };
-    }
-
-    test('returns the override for a listed language', () => {
-        const parsed = fixture({ functions: { python: 'ab_check' } });
-        assert.strictEqual(functionNameFor(parsed, 'python'), 'ab_check');
-    });
-
-    test('falls back to functionName for an unlisted language', () => {
-        const parsed = fixture({ functions: { python: 'ab_check' } });
-        assert.strictEqual(functionNameFor(parsed, 'java'), 'ABCheck');
-    });
-
-    test('falls back to functionName when no functions map is declared', () => {
-        const parsed = fixture();
-        assert.strictEqual(functionNameFor(parsed, 'python'), 'ABCheck');
-    });
 });
 
 // ── extractAttempts ──────────────────────────────────────────────────────────

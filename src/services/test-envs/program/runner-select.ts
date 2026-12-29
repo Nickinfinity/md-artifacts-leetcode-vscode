@@ -64,7 +64,7 @@ const JAVA_DEPS_SUBDIR = 'target/deps';
  * resolve per exercise, the opposite of P4's lightest-thing-that-works, and
  * exactly the kind of drift this repo keeps paying for.
  *
- * Instead this mirrors `javaFunctionEnv.withLibs` exactly: when libraries
+ * Instead this mirrors `JavaFunctionEnv.withLibraries` exactly: when libraries
  * are present, **drop `-cp` entirely** so `CLASSPATH` governs. A
  * command-line `-cp` overrides the environment variable outright — `javac`
  * reads `CLASSPATH` with no `-cp` of its own, so the jars compile in, and
@@ -123,7 +123,7 @@ function selectJava(entryPath: string, hasLibs: boolean, hasManifest: boolean): 
  * `rust` × `program` — bare `rustc` unless a library or a manifest is in
  * play.
  *
- * Mirrors `rustFunctionEnv`/`spec.withLibs` exactly: libraries switch
+ * Mirrors `RustCargoLayout` exactly: libraries switch
  * *shape*, not just environment, because `CARGO_TARGET_DIR` (set downstream,
  * never read here) points into the shared cache, so `./target/release/<bin>`
  * does not exist under this run's own `cwd` — only `cargo run` can find it.
@@ -156,7 +156,7 @@ function selectRust(entryPath: string, hasLibs: boolean, hasManifest: boolean): 
 }
 
 /**
- * Per-language selector, keyed the same exhaustive way `LANG_CODEGEN` is —
+ * Per-language selector, keyed exhaustively over `LangId` —
  * a missing entry is a compile error, not a silent `undefined` at the call
  * site.
  *
@@ -200,7 +200,7 @@ const SELECTORS: Record<LangId, (entryPath: string, fileCount: number, hasLibs: 
  * is why library/manifest **consumption** — `CLASSPATH`, `NODE_PATH`,
  * `CARGO_TARGET_DIR`, a `PATH` prefix — is deliberately not this function's
  * job; that seam is `EmittedProgram.env` / `.pathPrepend`, owned by whatever
- * calls this (see `env.types.ts`).
+ * calls this (see `grading/environment.ts`).
  *
  * @param input - Language, entry path, and the three P4 decision flags.
  * @returns The build (if any) and run argv arrays.

@@ -11,7 +11,7 @@ import type { FileSpec, ParsedLeetCode } from '../src/types/leetcode.types.js';
 
 /**
  * Unit tests for `makeProgramEnv` (T2.5) — the factory that turns a per-language
- * `ProgramSpec` into a `ProgramEnv`. `ProgramEnv` is not a `TestEnv` and is not
+ * `ProgramSpec` into a `ProgramEnv`. `ProgramEnv` is not a `BatchEnvironment` and is not
  * registered anywhere yet; nothing calls this module until T2.8 (wave 2.D)
  * wires a runner behind it. These tests pin `emit()`'s output shape so that
  * wiring cannot silently disagree with what was built here.

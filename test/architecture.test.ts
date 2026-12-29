@@ -14,7 +14,7 @@ const PACKAGE = 'md-artifacts-client-lib-ts';
 /** The folders that later waves empty. */
 const OLD = ['commands/', 'services/', 'types/', 'ui/', 'utils/'];
 /** The folders where the classes live. */
-const NEW = ['grading/', 'languages/', 'libs/', 'ports/', 'process/', 'screens/', 'shared/'];
+const NEW = ['exercise/', 'grading/', 'languages/', 'libs/', 'ports/', 'process/', 'screens/', 'shared/'];
 /** The only files that may call VS Code, next to the old ones. */
 const ADAPTERS = ['editor-tabs', 'editor-settings', 'choice-prompt', 'folder-prompt', 'file-store'].map(name => `ports/vs-${name}.ts`);
 
@@ -33,10 +33,11 @@ const LAYERS: readonly Layer[] = [
 	...ADAPTERS.map(file => ({ path: file, mayImport: ['vscode', 'ports/'] })),
 	{ path: 'process/', mayImport: ['node:', 'ports/'] },
 	{ path: 'shared/', mayImport: ['shared/'] },
-	{ path: 'languages/', mayImport: [`${PACKAGE}/core`, 'types/'] },
+	{ path: 'exercise/', mayImport: ['exercise/', 'types/'] },
+	{ path: 'languages/', mayImport: [`${PACKAGE}/core`, 'exercise/', 'languages/', 'types/'] },
 	{ path: 'screens/', mayImport: [`${PACKAGE}/html`, 'screens/'] },
 	{ path: 'libs/', mayImport: ['node:', `${PACKAGE}/html`, 'languages/', 'libs/', 'ports/', 'shared/', 'types/'] },
-	{ path: 'grading/', mayImport: ['grading/', 'shared/', 'types/'] },
+	{ path: 'grading/', mayImport: ['node:', 'exercise/', 'grading/', 'languages/', 'libs/', 'shared/', 'types/'] },
 ];
 
 /**

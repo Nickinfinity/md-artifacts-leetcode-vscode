@@ -2,7 +2,7 @@ import { canonicalJson } from '../../utils/canonical-json.js';
 import { safeJsonParse } from '../../utils/safe-json.js';
 import { sanitizeChildOutput, sanitizeUntrustedText } from '../../utils/sanitize-text.helpers.js';
 import type { ParsedLeetCode } from '../../types/leetcode.types.js';
-import { buildExecutable } from '../leetcode-candidate.helpers.js';
+import { candidates } from '../languages.js';
 import { runSuite } from '../leetcode-runner.service.js';
 import { submitSuite } from '../leetcode-suite.helpers.js';
 import { isBatchEnv, languagesForType, testEnvFor } from '../test-envs/env.registry.js';
@@ -146,7 +146,7 @@ async function checkSolutionsGreen(parsed: ParsedLeetCode): Promise<string | nul
 		// cast would let a future registration through silently.
 		if (!env || !isBatchEnv(env) || !solution) { continue; }
 
-		const candidate = buildExecutable(parsed, lang, solution.code);
+		const candidate = candidates.build(parsed, lang, solution.code);
 		const results = await runSuite(candidate, suite, parsed, env);
 		const bad = results.find(r => !r.passed);
 		if (bad) {

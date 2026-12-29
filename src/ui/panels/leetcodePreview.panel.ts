@@ -148,7 +148,7 @@ export function renderProjectResultsHtml(outcomes: ProjectCheckOutcome[]): strin
 /**
  * Renders the Big-O heuristic line shown under the results table after
  * Submit — notation, confidence tier, and the one-line `reason` from
- * `estimateBigO`.
+ * `ComplexityEstimator`.
  *
  * Always framed as a caveat, never a verdict — `heuristic` and the
  * confidence tier sit right next to the notation so a solver never mistakes
@@ -156,7 +156,7 @@ export function renderProjectResultsHtml(outcomes: ProjectCheckOutcome[]): strin
  * `.hint` style rather than adding new CSS — this line is meant to read as
  * exactly that, a hint, not another result row.
  *
- * @param estimate - Result from `estimateBigO`, computed on the submitted buffer.
+ * @param estimate - Result from `ComplexityEstimator`, computed on the submitted buffer.
  * @returns HTML fragment, appended after `renderTestResultsHtml`'s output.
  *
  * @example

@@ -99,7 +99,7 @@ suite('project types', () => {
 	// `type === 'project'`, a `validate` that refused every candidate, and a
 	// `parse` delegating to the shared sentinel helper. The first two describe
 	// code that no longer exists; the third is `parseSentinelLines`, still
-	// covered by `leetcode-function-env-factory.test.ts` ('parse recovers
+	// covered by `test/grading/function-env.test.ts` ('parse recovers
 	// sentinel-prefixed case lines'). Nothing moved to a new home because
 	// nothing live was left uncovered.
 });

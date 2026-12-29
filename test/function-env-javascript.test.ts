@@ -1,8 +1,11 @@
 import * as assert from 'node:assert';
-import { javascriptFunctionEnv } from '../src/services/test-envs/function/javascript.env.js';
+import { BuiltLanguages } from './support/built-languages.js';
 import { defaultPracticeConfig, defaultTestConfig } from '../src/services/leetcode-parser.service.js';
-import type { EmittedProgram } from '../src/services/test-envs/env.types.js';
+import type { EmittedProgram } from '../src/grading/environment.js';
 import type { ParsedLeetCode, TestCase } from '../src/types/leetcode.types.js';
+
+const built = new BuiltLanguages();
+const javascriptEnv = built.env('javascript');
 
 /** Shared fixture builder for the `function × javascript` environment. */
 function fixture(overrides: Partial<ParsedLeetCode> = {}): ParsedLeetCode {
@@ -27,7 +30,7 @@ const CODE = 'function twoSum(nums, target) { return [0, 1]; }';
 suite('function × javascript env', () => {
 
     const emit = (code = CODE): EmittedProgram =>
-        javascriptFunctionEnv.emit({ parsed: fixture(), langId: 'javascript', code, cases: CASES });
+        javascriptEnv.emit({ parsed: fixture(), langId: 'javascript', code, cases: CASES });
 
     const fileNamed = (p: EmittedProgram, name: string): string => {
         const f = p.files.find(x => x.name === name);
@@ -40,8 +43,8 @@ suite('function × javascript env', () => {
     suite('emit', () => {
 
         test('declares the env identity', () => {
-            assert.strictEqual(javascriptFunctionEnv.type, 'call');
-            assert.strictEqual(javascriptFunctionEnv.language, 'javascript');
+            assert.strictEqual(javascriptEnv.type, 'call');
+            assert.strictEqual(javascriptEnv.language, 'javascript');
         });
 
         test('writes the candidate verbatim as sol.js and a generated runner.js', () => {
@@ -68,7 +71,7 @@ suite('function × javascript env', () => {
             const parsed = fixture({ functions: { javascript: 'solve' } });
             const overrideCode = 'function solve(nums, target) { return [0, 1]; }';
             const runner = fileNamed(
-                javascriptFunctionEnv.emit({ parsed, langId: 'javascript', code: overrideCode, cases: CASES }),
+                javascriptEnv.emit({ parsed, langId: 'javascript', code: overrideCode, cases: CASES }),
                 'runner.js',
             );
             assert.ok(runner.includes('const __fn = __sandbox["solve"]'));
@@ -92,7 +95,7 @@ suite('function × javascript env', () => {
     suite('validate', () => {
 
         const check = (code: string): string | null =>
-            javascriptFunctionEnv.validate!({ parsed: fixture(), langId: 'javascript', code, cases: CASES });
+            javascriptEnv.validate!({ parsed: fixture(), langId: 'javascript', code, cases: CASES });
 
         test('a candidate mentioning the function name passes', () => {
             assert.strictEqual(check(CODE), null);
@@ -107,7 +110,7 @@ suite('function × javascript env', () => {
 
         test('a functions: override requires the overridden name, not functionName', () => {
             const parsed = fixture({ functions: { javascript: 'solve' } });
-            const msg = javascriptFunctionEnv.validate!({ parsed, langId: 'javascript', code: CODE, cases: CASES });
+            const msg = javascriptEnv.validate!({ parsed, langId: 'javascript', code: CODE, cases: CASES });
             assert.ok(msg);
             assert.ok(/solve/.test(msg));
         });
@@ -119,19 +122,23 @@ suite('function × javascript env', () => {
 
         test('round-trips an emitted result line', () => {
             assert.deepStrictEqual(
-                javascriptFunctionEnv.parse('__LEET__{"index":0,"actual":"[0,1]","ms":3}\n'),
+                javascriptEnv.parse('__LEET__{"index":0,"actual":"[0,1]","ms":3}\n'),
                 [{ index: 0, actual: '[0,1]', ms: 3 }],
             );
         });
 
         test("ignores the solver's own stdout noise", () => {
             const stdout = 'hello\n__LEET__{"index":0,"actual":"1","ms":0}\ntrailing';
-            assert.strictEqual(javascriptFunctionEnv.parse(stdout).length, 1);
+            assert.strictEqual(javascriptEnv.parse(stdout).length, 1);
         });
 
         test('tolerates stdout truncated mid-line', () => {
             const stdout = '__LEET__{"index":0,"actual":"1","ms":0}\n__LEET__{"index":1,"act';
-            assert.strictEqual(javascriptFunctionEnv.parse(stdout).length, 1);
+            assert.strictEqual(javascriptEnv.parse(stdout).length, 1);
         });
+    });
+
+    test('a hostile string in a case stays inside its literal', () => {
+        built.assertStaysInLiteral('javascript', String.raw`"\"); System.exit(1); // \\u0022; x\n'\"` + '`"');
     });
 });
